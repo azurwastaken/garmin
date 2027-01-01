@@ -1,10 +1,10 @@
 import { layer } from '@effect/vitest'
-import { Array as Arr, Effect, Latch, Layer } from 'effect'
+import { Array as Arr, Effect, Latch, Layer, Option } from 'effect'
 import { HttpClient, HttpClientResponse } from 'effect/http'
 import { TestClock } from 'effect/testing'
 import { describe, expect, test } from 'vitest'
 
-import { nights, testLayer } from '../../test/fixtures.ts'
+import { dailyFile, nights, planned, put, testLayer } from '../../test/fixtures.ts'
 import { over } from '../../test/over.ts'
 import { Jobs, Services } from '../app.ts'
 import { instantOf } from '../caffeine/intake.ts'
@@ -177,10 +177,43 @@ layer(testLayer(Services, Layer.succeed(HttpClient.HttpClient, ntfy)))(
           { ...now, morning, today_on: false, goals: [{ title: 'Lire plus' }], races: null },
           { ...now, morning, today_on: true, goals: null, races: [] },
         ])
-      }).pipe(over(Layer.mock(Proactive, { queue })))
+      }).pipe(over(Layer.mock(Proactive, { queue, kept: () => Effect.succeed(null) })))
     })
   }
 )
+
+layer(testLayer(Services))('a session the morning advises moving', (it) => {
+  it.effect('is said as planned once its draft is closed, in the evening too', () =>
+    Effect.gen(function* () {
+      const coach = yield* Proactive
+      const detail = Effect.map(
+        day,
+        ({ anytime }) =>
+          Arr.findFirst(anytime, ({ kind }) => kind === 'session').pipe(Option.getOrThrow).detail
+      )
+      // Monday the 7th at 08:00, in Paris: the night's two measures off their normal
+      yield* at('2026-12-07T07:00:00Z')
+      yield* withParts('today')
+      yield* nights('2026-12-07')
+      const night = dailyFile('2026-12-07')
+      yield* put('connect/daily/2026/2026-12-07.json', {
+        ...night,
+        stats: { ...night.stats, restingHeartRate: 70 },
+        sleep: { ...night.sleep, avgOvernightHrv: 30, restingHeartRate: 70 },
+        hrv: { hrvSummary: { ...night.hrv.hrvSummary, lastNightAvg: 30 } },
+      })
+      yield* planned('2026-12-07', 'Seuil')
+      yield* Ingest.use((ingest) => ingest.run())
+      yield* coach.save({ ...DEFAULT_PREFS, mode: 'drafts' })
+      yield* coach.look
+      expect(yield* detail).toBe('Report conseillé · demain')
+      yield* coach.close('morning')
+      expect(yield* detail).toBe('30 min')
+      yield* at('2026-12-07T19:30:00Z')
+      expect(yield* detail).toBe('30 min')
+    })
+  )
+})
 
 describe('the goals over a week', () => {
   const ID = instantOf(Date.parse('2026-12-01T08:00:00.000Z'))

@@ -23,13 +23,14 @@ import { Settings } from '../settings.ts'
 import { Stats } from '../stats.ts'
 import { AppRoute } from '../ui/routes.ts'
 
-import { eventsOf } from './events.ts'
+import { eventsOf, morningEvent } from './events.ts'
 import type { CoachEvent, CoachFacts, Reason } from './events.ts'
 import {
   claimed,
   closed,
   CoachLogJson,
   dueOf,
+  keptOf,
   lastFailure,
   queueOf,
   settled,
@@ -92,6 +93,8 @@ export class Proactive extends Context.Service<
     readonly close: (reason: Reason) => Effect.Effect<void, ChangeRefused | Unreadable>
     // What was said today and still holds; none when a file does not read
     readonly queue: (facts: CoachFacts) => Effect.Effect<ReadonlyArray<CoachMessage>>
+    // The calendar's id of the session kept today against the draft's move; null: none
+    readonly kept: (facts: CoachFacts) => Effect.Effect<number | null>
     // One look: what is due leaves, once
     readonly look: Effect.Effect<void>
   }
@@ -275,6 +278,12 @@ export class Proactive extends Context.Service<
               Effect.as(Effect.logWarning('the day leaves the coach out', error), [])
             )
           ),
+        // Files that do not read are told by `queue`, and the advice stands
+        kept: (facts) =>
+          Effect.gen(function* () {
+            const { prefs } = yield* read
+            return keptOf(morningEvent(facts), { prefs, log: yield* readLog, at: facts.at })
+          }).pipe(Effect.orElseSucceed(() => null)),
         look,
       })
     })

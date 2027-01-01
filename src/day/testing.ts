@@ -276,6 +276,7 @@ export const dayInput = (situation: Situation): DayInput => {
     goals: situation.goals ?? null,
     evening: eveningIn(situation),
     coach: [],
+    kept: null,
     races: situation.races ?? null,
   }
 }

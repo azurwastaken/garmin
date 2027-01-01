@@ -38,30 +38,34 @@ const red = {
   move_to: MORROW,
 } as const
 const draft = messageOf(red, 'drafts')
-// The evening of the day it is of, its session in the calendar
-const RED_DAY = dayViewOf(
-  dayInput({
-    clock: '19:00',
-    readings: readings({ hrv: 31, resting_hr: 62 }),
-    planned: [plannedSession('Seuil', { steps: '3× [interval 10:00 HR zone 4]', minutes: 50 })],
+// The evening of the day it is of, its session in the calendar; `kept`: once its owner keeps it today
+const redDay = (kept: number | null) =>
+  dayViewOf({
+    ...dayInput({
+      clock: '19:00',
+      readings: readings({ hrv: 31, resting_hr: 62 }),
+      planned: [plannedSession('Seuil', { steps: '3× [interval 10:00 HR zone 4]', minutes: 50 })],
+    }),
+    kept,
   })
-)
 const session = messageOf(red, 'nudge')
 
-// A server holding these messages: closed, one is there no more. `called`: each close and each move. Its
-// answer can be interrupted, which the page's own call cannot: a test that fails then ends at once
+// A server holding these messages: closed, one is there no more, and the day is the one `after`. `called`:
+// each close and each move. Its answer can be interrupted, which the page's own call cannot: a test that
+// fails then ends at once
 const serverOf = (
   coach: DayView['coach'],
   options: {
     readonly home?: Home
     readonly theme?: Theme
     readonly day?: DayView
+    readonly after?: DayView
     readonly refuses?: string
   } = {}
 ) => {
   const called: Array<unknown> = []
   const { home = 'board', theme = 'classic', refuses } = options
-  const { day = dayViewOf(dayInput({ clock: '19:00' })) } = options
+  const { day = dayViewOf(dayInput({ clock: '19:00' })), after = day } = options
   let left = coach
   const answer = (call: unknown, done: () => void) =>
     Effect.suspend(() => {
@@ -75,7 +79,7 @@ const serverOf = (
   const layer = Layer.mergeAll(
     apiOf({
       Settings: () => Effect.succeed({ theme, home, features: ['today', 'goals'] }),
-      Day: () => Effect.sync(() => ({ ...day, coach: left })),
+      Day: () => Effect.sync(() => ({ ...(left === coach ? day : after), coach: left })),
       Dashboard: () => Effect.sync(dashboardOf),
       CloseMessage: (closed) =>
         answer(closed, () => {
@@ -197,22 +201,27 @@ describe('the coach’s messages', () => {
 
   // Refuge's board is the one that lists a session without an hour
   test.effect.each(['board', 'dial', 'thread'] as const)(
-    'say nowhere that a session is moved, before « Garder aujourd’hui » and after: %s',
+    'say a move as advice, then the session as planned once it is kept: %s',
     (home) => {
-      const { layer } = serverOf([draft], { home, theme: 'refuge', day: RED_DAY })
+      const { layer } = serverOf([draft], {
+        home,
+        theme: 'refuge',
+        day: redDay(null),
+        after: redDay(1),
+      })
+      const moved = Locator.text('déplacée')
       return Effect.gen(function* () {
         const play = yield* opened
-        const stays = Effect.gen(function* () {
-          yield* play.expect(Locator.text('Report conseillé · demain')).toHaveCount(1)
-          yield* play.expect(Locator.text('déplacée')).toBeAbsent()
-          // Neither in the evening's sentence nor in the check-in
-          yield* play.expect(Locator.text('Demain')).toBeAbsent()
-        })
-        yield* stays
+        yield* play.expect(Locator.text('Report conseillé · demain')).toHaveCount(1)
+        yield* play.expect(moved).toBeAbsent()
+        // Neither in the evening's sentence nor in the check-in
+        yield* play.expect(Locator.text('Demain')).toBeAbsent()
         yield* play.click(KEEP)
         yield* TestClock.adjust('2 seconds')
         yield* play.expect(card).toBeAbsent()
-        yield* stays
+        yield* play.expect(Locator.text('Report conseillé')).toBeAbsent()
+        yield* play.expect(Locator.text('50 min', { exact: true })).toHaveCount(1)
+        yield* play.expect(moved).toBeAbsent()
       }).pipe(over(layer))
     }
   )

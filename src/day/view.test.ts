@@ -1168,10 +1168,11 @@ describe('the evening’s last words', () => {
   })
 
   // The evening of a red day, with what the calendar holds: its hard session is advised on another day
-  const redEvening = (planned: NonNullable<Situation['planned']>) =>
-    dayViewOf(
-      dayInput({ clock: '20:30', readings: readings({ hrv: 31, resting_hr: 62 }), planned })
-    )
+  const redEvening = (planned: NonNullable<Situation['planned']>, kept: number | null = null) =>
+    dayViewOf({
+      ...dayInput({ clock: '20:30', readings: readings({ hrv: 31, resting_hr: 62 }), planned }),
+      kept,
+    })
   const hard = (day: string) => session('Seuil', { day, steps: '3× [interval 10:00 HR zone 4]' })
 
   // Tomorrow is free: neither that session nor a rest is said of it before the calendar has it
@@ -1185,6 +1186,16 @@ describe('the evening’s last words', () => {
     expect(moved.anytime).toStrictEqual([])
     expect(said(moved.brief)).toStrictEqual(['Bonsoir.', 'Demain, séance de qualité, 45 min.'])
     expect(moved.check_in.next).toMatchObject({ name: 'Seuil', minutes: 45 })
+  })
+
+  test('say a session kept today as planned, and tomorrow’s rest beside it', () => {
+    const kept = redEvening([hard(DAY)], 1)
+    expect(kept.anytime[0]?.detail).toBe('45 min')
+    expect(said(kept.brief)).toStrictEqual(['Bonsoir.', 'Demain, repos.'])
+    // Another one, and the advice stands
+    const other = redEvening([hard(DAY)], 2)
+    expect(other.anytime[0]?.detail).toBe('Report conseillé · demain')
+    expect(said(other.brief)).toStrictEqual(['Bonsoir.'])
   })
 
   test('say tomorrow’s own session beside a move advised further', () => {
@@ -1322,6 +1333,12 @@ describe('a session’s own words', () => {
         planned: [quality, session('Footing', { day: addDays(DAY, 1) })],
       },
       'Report conseillé · mercredi 9 décembre',
+    ],
+    // In no calendar, it has no id: a day on which nothing was kept is not its answer
+    [
+      'the programme’s own on a red day',
+      { clock: '07:42', readings: readings({ hrv: 31, resting_hr: 62 }), morning: PROPOSAL },
+      'Report conseillé · demain',
     ],
   ] as const)('%s', ([, situation, detail]) => {
     expect(detailOf(situation)).toBe(detail)

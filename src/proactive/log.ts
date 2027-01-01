@@ -1,10 +1,10 @@
-import { Array as Arr, Option, Schema } from 'effect'
+import { Array as Arr, Option, Schema, pipe } from 'effect'
 
 import { InstantSchema } from '../caffeine/intake.ts'
 import type { Instant } from '../caffeine/intake.ts'
 import { parisWall } from '../days.ts'
 
-import type { CoachEvent, Reason } from './events.ts'
+import type { CoachEvent, MorningEvent, Reason } from './events.ts'
 import { isQuiet } from './prefs.ts'
 import type { CoachPrefs } from './prefs.ts'
 
@@ -81,6 +81,21 @@ export const queueOf = (
         Arr.some(saidToday(now), (entry) => entry.reason === reason && !entry.closed)
       )
     : []
+
+// The session its owner keeps today: the draft that proposed to move it was closed, by « Garder
+// aujourd’hui » or its cross; null: none
+export const keptOf = (morning: Option.Option<MorningEvent>, now: Speaking): number | null =>
+  pipe(
+    morning,
+    Option.filter(
+      ({ move_to: to, reason }) =>
+        to !== null &&
+        now.prefs.mode === 'drafts' &&
+        Arr.some(saidToday(now), (entry) => entry.reason === reason && entry.closed)
+    ),
+    Option.map(({ session }) => session.id),
+    Option.getOrNull
+  )
 
 // Written before it leaves, the entries too old taken away
 export const claimed = (log: CoachLog, said: Omit<Entry, 'closed'>): CoachLog => [

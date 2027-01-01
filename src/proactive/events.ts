@@ -51,7 +51,7 @@ export type CoachFacts = Pick<DayInput, 'at' | 'goals' | 'morning' | 'races' | '
 const isRaceDay = ({ morning, races }: Pick<CoachFacts, 'morning' | 'races'>) =>
   raceOf(races ?? [], morning.day)?.days === 0
 
-const morningEvent = (facts: CoachFacts): Option.Option<MorningEvent> => {
+export const morningEvent = (facts: CoachFacts): Option.Option<MorningEvent> => {
   const { morning, today_on: todayOn } = facts
   const { day, verdict } = morning
   if (!todayOn || verdict.kind !== 'judged' || verdict.light === 'green' || isRaceDay(facts)) {

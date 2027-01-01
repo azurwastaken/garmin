@@ -424,14 +424,14 @@ export const nights = (today: string) =>
     { discard: true }
   )
 
-// An easy run in the watch's calendar that day
-export const planned = Effect.fnUntraced(function* (day: string) {
+// A run in the watch's calendar that day, easy by its name unless told otherwise
+export const planned = Effect.fnUntraced(function* (day: string, name = 'Footing') {
   yield* put(`connect/calendar/${Str.slice(day, 0, 7)}.json`, {
-    calendarItems: [{ id: 1, itemType: 'workout', title: 'Footing', date: day, workoutId: 9 }],
+    calendarItems: [{ id: 1, itemType: 'workout', title: name, date: day, workoutId: 9 }],
   })
   yield* put('connect/workouts/9.json', {
     workoutId: 9,
-    workoutName: 'Footing',
+    workoutName: name,
     sportType: { sportTypeKey: 'running' },
     estimatedDurationInSecs: 1800,
     workoutSegments: [],

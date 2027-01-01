@@ -10,9 +10,9 @@ import type { Goal } from '../goals/goal.ts'
 import { goalViews } from '../goals/plans.ts'
 import { knownOn, methodOf, pianoGoal, playing, PLAY, SING, ticksFrom } from '../goals/testing.ts'
 
-import { eventsOf } from './events.ts'
+import { eventsOf, morningEvent } from './events.ts'
 import type { CoachEvent, Reason } from './events.ts'
-import { claimed, closed, dueOf, lastFailure, queueOf, settled, speaks } from './log.ts'
+import { claimed, closed, dueOf, keptOf, lastFailure, queueOf, settled, speaks } from './log.ts'
 import type { CoachLog, Went } from './log.ts'
 import { DEFAULT_PREFS } from './prefs.ts'
 import type { CoachPrefs } from './prefs.ts'
@@ -271,6 +271,51 @@ describe('the app’s queue', () => {
     expect(events).toHaveLength(1)
     expect(queueOf(events, { prefs: PREFS, log, at: instant })).toStrictEqual([])
   })
+})
+
+describe('the session kept today', () => {
+  const RED = {
+    clock: '08:00',
+    readings: readings({ hrv: 31, resting_hr: 62 }),
+    planned: [session('Seuil', { kind: 'quality' })],
+  }
+  const DRAFTS: CoachPrefs = { ...PREFS, mode: 'drafts' }
+  const told = (log: CoachLog, clock: string, reason: Reason) =>
+    claimed(log, { at: instantOf(at(clock, MONDAY)), reason, went: { kind: 'app' } })
+  const log = told(told([], '07:34', 'morning'), '07:49', 'priority')
+  const KEPT = closed(log, 'morning')
+  test.for<
+    [
+      string,
+      { clock?: string; day?: string; situation?: Situation; prefs?: CoachPrefs; log?: CoachLog },
+      number | null,
+    ]
+  >([
+    ['is the one whose draft was closed', {}, 1],
+    ['is still so in the evening, and in the quiet hours', { clock: '22:30' }, 1],
+    ['is none before an answer', { log }, null],
+    ['is none when another message was closed', { log: closed(log, 'priority') }, null],
+    ['is none of a reminder closed, which proposes nothing', { prefs: PREFS }, null],
+    ['is none once the coach is off', { prefs: { ...PREFS, mode: 'off' } }, null],
+    ['is none the next day', { day: TUESDAY }, null],
+    [
+      'is none that had no day to go to',
+      { situation: { ...RED, planned: [session('Footing')] } },
+      null,
+    ],
+    ['is none once it has moved', { situation: { ...RED, planned: [] } }, null],
+  ])(
+    '%s',
+    ([
+      ,
+      { clock = '08:00', day = MONDAY, situation = RED, prefs = DRAFTS, log: now = KEPT },
+      id,
+    ]) => {
+      const instant = at(clock, day)
+      const facts = { ...dayInput(situation), at: instant }
+      expect(keptOf(morningEvent(facts), { prefs, log: now, at: instant })).toBe(id)
+    }
+  )
 })
 
 describe('what is kept', () => {
