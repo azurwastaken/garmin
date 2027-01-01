@@ -276,6 +276,23 @@ describe('the weather of the outings in the settings', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('goes on asking though the save before it fails, and sends what is found', () => {
+    const { server, asked, layer } = worldOf({ place: PARIS, refuses: true, way: '1 second' })
+    return Effect.gen(function* () {
+      const s = yield* HtmlPlay.make(WeatherCard, {})
+      yield* s.click(toggle)
+      yield* s.click(toggle)
+      yield* TestClock.adjust('2 seconds')
+      yield* s.expect(status).toHaveText(UNSAVED)
+      yield* s.expect(toggle).toBeChecked()
+      server.refuses = false
+      asked[0]?.found({ coords: EXACT })
+      yield* TestClock.adjust('2 seconds')
+      yield* s.expect(status).toHaveText('')
+      assert.deepStrictEqual(server.sent, [PARIS])
+    }).pipe(over(layer))
+  })
+
   test.effect('says its failed save by its switch alone, whatever is saved after it', () => {
     const { layer } = worldOf({ place: PARIS, refuses: true })
     return Effect.gen(function* () {

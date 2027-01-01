@@ -101,7 +101,12 @@ export const WeatherCard = Html.component({
         return place === null ? $.evolve({ step: 'refused', failures: 0 }) : set(place)
       },
       Saved: () => $.evolve({ failures: 0 }),
-      Failed: () => $.evolve({ step: 'rest', failures: $.model.failures + 1 }),
+      // It takes a refusal's place, and leaves the browser to answer what was asked since
+      Failed: () =>
+        $.evolve({
+          step: $.model.step === 'refused' ? 'rest' : $.model.step,
+          failures: $.model.failures + 1,
+        }),
     })
   },
   view: (h, { step, failures }) =>
