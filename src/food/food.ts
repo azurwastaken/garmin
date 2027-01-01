@@ -375,6 +375,11 @@ export interface Filing<A> {
   readonly foods: ReadonlyArray<A>
 }
 
+const placeOf = ({ day, clock, meal }: Filing<Food>['when']) => ({
+  time: `${day} ${clock}:00`,
+  meal,
+})
+
 // The day's file with the foods added, each with an id of its own (the first free instants from
 // `at`), at the clock and in the meal said; the answer: the foods as written
 const filed = (
@@ -385,18 +390,47 @@ const filed = (
   const ids = freeInstants(new Set(Arr.map(items, (item) => item.id)), at, foods.length)
   const added = Arr.map(Arr.zip(foods, ids), ([food, id]) => ({
     id,
-    time: `${when.day} ${when.clock}:00`,
-    meal: when.meal,
+    ...placeOf(when),
     ...food,
   }))
   return { next: { day: when.day, items: [...items, ...added] }, answer: added }
 }
 
+// What one call logs, `meal` the one it asks for. id: its one food's, drawn by the form that sends it
+interface Logging extends Filing<Helping> {
+  readonly foods: Arr.NonEmptyReadonlyArray<Helping>
+  readonly id?: Instant | undefined
+  readonly meal?: MealKind | undefined
+}
+
+// A food its form sends again is the same one, put right where it is, at its hour and in its meal
+// unless it is asked into another. That form's clock is not the server's: an id another food has
+// already is left to it
 export const withFoods = (
   current: DayFile | null,
-  filing: Filing<Helping>
-): Changed<DayFile, ReadonlyArray<FoodItem>> =>
-  filed(current, { ...filing, foods: Arr.map(filing.foods, eaten) })
+  { id, meal, when, at, foods: helpings }: Logging
+): Changed<DayFile, ReadonlyArray<FoodItem>> => {
+  const items = current?.items ?? []
+  const foods = Arr.map(helpings, eaten)
+  const [food] = foods
+  return Option.match(
+    Arr.findFirst(items, (item) => item.id === id && item.name === food.name),
+    {
+      onNone: () => filed(current, { when, at: id === undefined ? at : Date.parse(id), foods }),
+      onSome: (sent) => {
+        const isMoved = meal !== undefined && meal !== sent.meal
+        const saved = { ...putRight(sent, food), ...(isMoved && placeOf(when)) }
+        return {
+          next: {
+            day: when.day,
+            items: Arr.map(items, (item) => (item.id === id ? saved : item)),
+          },
+          answer: [saved],
+        }
+      },
+    }
+  )
+}
 
 const isSamePortion = (one: Food, other: Food) =>
   isSameText(one.name, other.name) && one.amount === other.amount && one.unit === other.unit
@@ -422,6 +456,8 @@ export const withMeal = (
     : Result.succeed(filed(current, filing))
 }
 
+export const FOOD_GONE = 'Cet aliment n’est plus dans le journal de ce jour.'
+
 // A food of the day, by its id
 const foodIn = (current: DayFile | null, id: Instant) =>
   Result.fromOption(
@@ -431,7 +467,7 @@ const foodIn = (current: DayFile | null, id: Instant) =>
         (food) => ({ file, food })
       )
     ),
-    () => 'Cet aliment n’est plus dans le journal de ce jour.'
+    () => FOOD_GONE
   )
 
 // What became of a correction. replaced: the food with what the page had of it, so that a second

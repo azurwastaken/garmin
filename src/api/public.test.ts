@@ -336,6 +336,11 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         })
         expect(inputOf('plan_race').required).toStrictEqual(['slug', 'segments'])
         // A pinned pain, as the body map writes it: plain JSON Schema the model can fill
+        expect(Rec.keys(inputOf('log_food').properties ?? {})).toStrictEqual([
+          'day',
+          'meal',
+          'foods',
+        ])
         const body = inputOf('log_note').properties?.['body'] as {
           properties: Record<string, unknown>
           required: Array<string>
@@ -2008,6 +2013,32 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           })
           expect((yield* eaten).eaten).toMatchObject({ kcal: 200, partial: ['protein_g'] })
         })
+    )
+
+    // Only the form of a product sends its food again
+    test.effect('logs what it is told twice as two foods, and answers its day and its foods', () =>
+      Effect.gen(function* () {
+        const skyr = {
+          name: 'Skyr',
+          grams: 150,
+          per_100g: { kcal: 63, protein: 10, carb: 4, fat: 0.2 },
+        }
+        const today = yield* parisToday
+        const log = Effect.map(
+          call('log_food', { meal: 'lunch', foods: [skyr] }),
+          ({ data }) => data as { day: string; foods: ReadonlyArray<{ id: string }> }
+        )
+        const answers = yield* Effect.all([log, log])
+        expect(Arr.map(answers, Rec.keys)).toStrictEqual([
+          ['day', 'foods'],
+          ['day', 'foods'],
+        ])
+        const ids = Arr.flatMap(answers, ({ foods }) => Arr.map(foods, ({ id }) => id))
+        expect(new Set(ids).size).toBe(2)
+        for (const id of ids) {
+          expect(yield* call('delete_food', { day: today, id })).toMatchObject({ isError: false })
+        }
+      })
     )
   })
 

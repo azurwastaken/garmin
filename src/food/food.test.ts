@@ -318,6 +318,54 @@ describe('the day file', () => {
   })
 })
 
+describe('a food its form sends', () => {
+  const at = Date.parse('2026-12-24T11:40:00.000Z')
+  const when = { day: '2026-12-24', clock: '12:40', meal: 'lunch' as const }
+  const skyrOf = (grams: number) => helpingOf({ name: 'Skyr', grams, per_100g: per100g })
+  // Drawn a minute and a half before, as the form opened
+  const id = instantOf(at - 90_000)
+  const { next: before } = withFoods(null, { when, at, foods: [{ ...skyr, name: 'Pain' }] })
+  const first = withFoods(before, { id, when, at, foods: [skyr] })
+  const { next: day } = withFoods(first.next, { when, at, foods: [skyr] })
+  const sent = { id, time: '2026-12-24 12:40:00', meal: 'lunch', ...eaten(skyr) }
+
+  test('has the id drawn by the form', () => {
+    expect(first.answer).toStrictEqual([sent])
+    expect(first.next).toStrictEqual({ day: when.day, items: [...before.items, sent] })
+  })
+
+  test('sent again, is the same food put right where it is, its hour and its meal kept', () => {
+    // Past the meal's hours
+    const later = {
+      at: at + 3 * 3_600_000,
+      when: { ...when, clock: '15:40', meal: 'snack' },
+    } as const
+    const saved = { ...sent, ...eaten(skyrOf(180)) }
+    const again = withFoods(day, { id, ...later, foods: [skyrOf(180)] })
+    expect(again).toStrictEqual({
+      next: { day: when.day, items: [before.items[0], saved, day.items[2]] },
+      answer: [saved],
+    })
+    expect(withFoods(again.next, { id, ...later, foods: [skyrOf(180)] })).toStrictEqual(again)
+  })
+
+  test('sent again into the meal it is in, keeps its hour; into another, takes that one’s', () => {
+    const into = (meal: 'dinner' | 'lunch') =>
+      withFoods(day, { id, meal, when: { ...when, clock: '20:00', meal }, at, foods: [skyr] })
+        .answer
+    expect(into('lunch')).toStrictEqual([sent])
+    expect(into('dinner')).toStrictEqual([{ ...sent, time: '2026-12-24 20:00:00', meal: 'dinner' }])
+  })
+
+  // Another clock's: the phone's drew one, the server's the other
+  test('never takes the place of another food, which leaves it the next free instant', () => {
+    const taken = instantOf(at)
+    const { next, answer } = withFoods(before, { id: taken, when, at, foods: [skyr] })
+    expect(answer).toStrictEqual([{ ...sent, id: instantOf(at + 1) }])
+    expect(next.items).toStrictEqual([...before.items, ...answer])
+  })
+})
+
 describe('a food put right', () => {
   const at = Date.parse('2026-12-28T07:10:00.000Z')
   const when = { day: '2026-12-28', clock: '08:10', meal: 'breakfast' as const }

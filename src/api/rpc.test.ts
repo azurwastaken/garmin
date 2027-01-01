@@ -1,5 +1,6 @@
 import { describe, expect, layer, test } from '@effect/vitest'
 import {
+  Clock,
   Context,
   Effect,
   FileSystem,
@@ -18,7 +19,7 @@ import { dataDir, put, rows, sql, testLayer } from '../../test/fixtures.ts'
 import { fakeGarmin, json } from '../../test/garmin.ts'
 import { over } from '../../test/over.ts'
 import { Services } from '../app.ts'
-import { InstantSchema } from '../caffeine/intake.ts'
+import { instantOf, InstantSchema } from '../caffeine/intake.ts'
 import { addDays, parisToday } from '../days.ts'
 import { FEATURES } from '../features.ts'
 import type { Feature } from '../features.ts'
@@ -138,7 +139,11 @@ describe('what the calls of the meals and of the body take', () => {
     was: { amount: 50, unit: 'g', nutrients: null },
     portion,
   }
+  const oats = { name: 'Flocons d’avoine', ...portion }
   test.for<[string, object, object]>([
+    // One food's id, and the diary's
+    ['LogFood', { foods: [oats, oats] }, { id: edit.id, foods: [oats] }],
+    ['LogFood', { id: 'a-food-of-yazio' }, { id: edit.id, foods: [oats] }],
     // The id of a food of Yazio's, which is in no file of the diary
     ['EditFood', { id: 'a-food-of-yazio' }, edit],
     [
@@ -416,6 +421,43 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           yield* run(client, (api) => api.DeleteFood({ day, id }))
           expect(yield* Effect.flip(edit(80))).toMatchObject({
             _tag: 'Refused',
+            message: 'Cet aliment n’est plus dans le journal de ce jour.',
+          })
+          yield* parts(client, [])
+        })
+    )
+
+    test.effect(
+      'adds a product once however often its form sends it, and says it was removed',
+      () =>
+        Effect.gen(function* () {
+          yield* parts(client, ['nutrition'])
+          const { today } = yield* run(client, (api) => api.FoodDay({}))
+          const day = addDays(today, -1)
+          const id = instantOf(yield* Clock.currentTimeMillis)
+          const send = (amount: number) =>
+            run(client, (api) =>
+              api.LogFood({
+                id,
+                day,
+                meal: 'lunch',
+                foods: [
+                  {
+                    name: 'Yaourt nature',
+                    nutrients: { kcal: 62, carb_g: 4.7, protein_g: 4.1, fat_g: 3 },
+                    quantity: { amount, per: 100, unit: 'g' },
+                  },
+                ],
+              })
+            )
+          yield* send(125)
+          expect(yield* send(150)).toMatchObject({ day, foods: [{ id, amount: 150 }] })
+          const page = yield* run(client, (api) => api.FoodDay({ day }))
+          expect(page.eaten).toMatchObject({ kcal: 93 })
+          yield* run(client, (api) => api.DeleteFood({ day, id }))
+          expect(yield* Effect.flip(send(125))).toMatchObject({
+            _tag: 'Refused',
+            status: 404,
             message: 'Cet aliment n’est plus dans le journal de ce jour.',
           })
           yield* parts(client, [])

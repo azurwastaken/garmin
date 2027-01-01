@@ -1,4 +1,15 @@
-import { Array as Arr, Clock, Context, Effect, Layer, Record as Rec, Result } from 'effect'
+import {
+  Array as Arr,
+  Clock,
+  Context,
+  Effect,
+  HashSet,
+  Layer,
+  Record as Rec,
+  Ref,
+  Result,
+  Schema,
+} from 'effect'
 import type { SqlError } from 'effect/sql'
 
 import type { Instant } from '../caffeine/intake.ts'
@@ -14,6 +25,7 @@ import type { FoodItem } from '../yazio/diary.ts'
 import {
   DayFileJson,
   diaryPath,
+  FOOD_GONE,
   foodOf,
   momentOf,
   portionEaten,
@@ -33,10 +45,12 @@ import type { Corrected, Held, Helping, Portion } from './food.ts'
 const RECENT_DAYS = 60
 const RECENT_COUNT = 8
 
-// A meal of foods: today by default, its meal by the clock
+// A meal of foods: today by default, its meal by the clock. id: its one food's, drawn by the form
+// that sends it
 interface LogInput {
   readonly day?: string | undefined
   readonly meal?: MealKind | undefined
+  readonly id?: Instant | undefined
   readonly foods: Arr.NonEmptyReadonlyArray<Helping>
 }
 
@@ -58,13 +72,21 @@ interface Logged {
   readonly foods: ReadonlyArray<FoodItem>
 }
 
+// Sent again by its form, removed since
+export class FoodRemoved extends Schema.TaggedError<FoodRemoved>()('FoodRemoved', {
+  message: Schema.String,
+}) {}
+
 // No meal noted yet
 const NEVER = { breakfast: null, lunch: null, snack: null, dinner: null }
 
 export class Diary extends Context.Service<
   Diary,
   {
-    readonly log: (input: LogInput) => Effect.Effect<Logged, ChangeRefused | Unreadable>
+    // A food its form sends again is put right where it is; removed since, it does not come back
+    readonly log: (
+      input: LogInput
+    ) => Effect.Effect<Logged, ChangeRefused | FoodRemoved | Unreadable | SqlError.SqlError>
     // A food's amount and figures put right. was: what the page had of it, compared under the file's
     // lock
     readonly edit: (
@@ -97,14 +119,31 @@ export class Diary extends Context.Service<
         )
       )
 
+      // The ids removed, of which the files keep nothing
+      // shortcut: a restart forgets them, after which a form sent again brings its food back unsaid;
+      // keep them in a file if that is ever met
+      const removed = yield* Ref.make(HashSet.empty<Instant>())
+
+      // Where the food of a form is when it was sent before, were it days ago
+      const sentBefore = Effect.fnUntraced(function* (id: Instant, name: string) {
+        if (HashSet.has(yield* Ref.get(removed), id)) {
+          return yield* new FoodRemoved({ message: FOOD_GONE })
+        }
+        const [before] = yield* sql<MealKey>`
+          SELECT day, meal FROM food WHERE id = ${id} AND name = ${name}`
+        return before
+      })
+
       const log = Effect.fn('Diary.log')(function* (input: LogInput) {
         const at = yield* Clock.currentTimeMillis
-        const when = momentOf(input, at)
+        const before =
+          input.id === undefined ? {} : yield* sentBefore(input.id, input.foods[0].name)
+        const when = momentOf({ ...before, ...input }, at)
         if (Result.isFailure(when)) {
           return yield* new ChangeRefused({ message: when.failure })
         }
         const foods = yield* files.update(diaryPath(when.success.day), (current) =>
-          Result.succeed(withFoods(current, { when: when.success, at, foods: input.foods }))
+          Result.succeed(withFoods(current, { ...input, when: when.success, at }))
         )
         yield* reingest
         return { day: when.success.day, foods }
@@ -139,6 +178,7 @@ export class Diary extends Context.Service<
         const food = yield* files.update(diaryPath(key.day), (current) =>
           withoutFood(current, key.id)
         )
+        yield* Ref.update(removed, HashSet.add(key.id))
         yield* reingest
         return food
       })

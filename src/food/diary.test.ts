@@ -4,6 +4,7 @@ import { TestClock } from 'effect/testing'
 
 import { dataDir, put, rows, sql, testLayer } from '../../test/fixtures.ts'
 import { instantOf } from '../caffeine/intake.ts'
+import type { Instant } from '../caffeine/intake.ts'
 import { Ingest, Storage } from '../ingest.ts'
 import { foodPath } from '../yazio/diary.ts'
 import type { FoodItem } from '../yazio/diary.ts'
@@ -180,6 +181,75 @@ layer(testLayer(Diary.layer.pipe(Layer.provideMerge(Storage))))('Diary', (test) 
       ])
       expect(yield* tabled(today)).toHaveLength(1)
     })
+  )
+
+  const sendOf = (diary: typeof Diary.Service, id: Instant) => (amount: number) =>
+    diary.log({ id, foods: [{ name: OATS.name, ...portionOf(amount) }] })
+
+  test.effect('of a food its form sends twice makes one, put right; of two forms’, two', () =>
+    Effect.gen(function* () {
+      const day = '2026-11-12'
+      yield* on(day)
+      const diary = yield* Diary
+      // Its form opened a minute and a half before
+      const id = noted(day, -90_000)
+      const send = sendOf(diary, id)
+      const line = { id, time: `${day} 08:10:00`, meal: 'breakfast', name: OATS.name }
+      expect(yield* send(50)).toMatchObject({ day, foods: [{ ...line, amount: 50 }] })
+      yield* TestClock.adjust('5 hours')
+      expect(yield* send(80)).toMatchObject({ day, foods: [{ ...line, amount: 80 }] })
+      expect(yield* tabled(day)).toMatchObject([{ ...line, amount: 80, kcal: 304 }])
+      yield* sendOf(diary, noted(day))(80)
+      expect(yield* tabled(day)).toHaveLength(2)
+    })
+  )
+
+  test.effect('of a food sent twice at once by its form makes one', () =>
+    Effect.gen(function* () {
+      const day = '2026-12-12'
+      yield* on(day)
+      const send = sendOf(yield* Diary, noted(day))
+      yield* Effect.all([send(50), send(80)], { concurrency: 'unbounded' })
+      expect(yield* tabled(day)).toHaveLength(1)
+    })
+  )
+
+  test.effect('finds a food its form sends again days later in the day it is in', () =>
+    Effect.gen(function* () {
+      const [opened, day, later] = ['2026-11-22', '2026-11-23', '2026-11-25']
+      const diary = yield* Diary
+      // Opened before midnight, sent after it
+      const id = noted(opened)
+      const send = sendOf(diary, id)
+      yield* on(day)
+      yield* send(50)
+      yield* on(later)
+      expect(yield* send(80)).toMatchObject({ day, foods: [{ id, time: `${day} 08:10:00` }] })
+      expect(yield* tabled(day)).toMatchObject([{ id, meal: 'breakfast', amount: 80 }])
+      expect(yield* tabled(later)).toStrictEqual([])
+    })
+  )
+
+  test.effect(
+    'of a food removed since, tells the form that sends it again, and writes nothing',
+    () =>
+      Effect.gen(function* () {
+        const day = '2026-12-22'
+        yield* on(day)
+        const diary = yield* Diary
+        const id = noted(day)
+        yield* sendOf(diary, id)(50)
+        yield* diary.remove({ day, id })
+        const refused = yield* Effect.flip(sendOf(diary, id)(50))
+        expect([refused._tag, refused.message]).toStrictEqual([
+          'FoodRemoved',
+          'Cet aliment n’est plus dans le journal de ce jour.',
+        ])
+        expect(yield* tabled(day)).toStrictEqual([])
+        // Under another id, it is another food
+        yield* sendOf(diary, noted(day, 1))(50)
+        expect(yield* tabled(day)).toMatchObject([{ id: noted(day, 1), amount: 50 }])
+      })
   )
 
   test.effect('knows the last day before today each meal was noted', () =>

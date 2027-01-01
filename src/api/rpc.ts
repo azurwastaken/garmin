@@ -35,7 +35,7 @@ import { YazioSession } from '../yazio/session.ts'
 import { loginYazio, YazioSync } from '../yazio/sync.ts'
 
 import { Refused, WebRpcs } from './rpcs.ts'
-import { BadRequest, refusalOf } from './tool.ts'
+import { BadRequest, NotFound, refusalOf } from './tool.ts'
 import * as Views from './views.ts'
 
 // The web pages' calls, answered over the app's services: at /rpc for the browser (see layer),
@@ -125,7 +125,12 @@ export const Handlers = WebRpcs.toLayer({
   FoodDay: ({ day }) => refusing(Views.foodDay(day)),
   ReadFood: (asked) =>
     refusing(inNutrition(Effect.map(askClaude(foodQuestion(asked)), readHelpings))),
-  LogFood: (input) => refusing(inNutrition(Diary.use((diary) => diary.log(input)))),
+  LogFood: (input) =>
+    refusing(
+      inNutrition(Diary.use((diary) => diary.log(input))).pipe(
+        Effect.catchTag('FoodRemoved', ({ message }) => Effect.fail(new NotFound({ message })))
+      )
+    ),
   EditFood: ({ day, id, was, portion }) =>
     refusing(inNutrition(Diary.use((diary) => diary.edit({ day, id }, { was, portion })))),
   RepeatMeal: (from) => refusing(inNutrition(Diary.use((diary) => diary.repeat(from)))),

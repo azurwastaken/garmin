@@ -262,13 +262,19 @@ export class WebRpcs extends RpcGroup.make(
     success: Json<ReadonlyArray<{ readonly helping: Helping; readonly guessed: boolean }>>(),
     error: Refused,
   }),
-  // A meal's foods into the app's own diary: the foods as written, and their day
+  // A meal's foods into the app's own diary: the foods as written, and their day. id: one food's, drawn
+  // by the form that sends it: sent again, it is that food put right, and a 404 once it was removed
   Rpc.make('LogFood', {
-    payload: {
+    payload: Schema.Struct({
       day: opt(StatusDay),
       meal: opt(MealJson.fields.kind),
+      id: opt(InstantSchema),
       foods: Schema.NonEmptyArray(HelpingJson).check(Schema.isMaxLength(MAX_FOODS)),
-    },
+    }).check(
+      Schema.makeFilter(
+        ({ id, foods }) => id === undefined || foods.length === 1 || 'an id is one food’s'
+      )
+    ),
     success: Json<{ readonly day: string; readonly foods: ReadonlyArray<FoodItem> }>(),
     error: Refused,
   }),
