@@ -467,6 +467,52 @@ describe('a form', () => {
     }).pipe(over(layer))
   })
 
+  // Both of one path: the second is on screen when the first, done, is come back to
+  const PAIRS = [
+    {
+      of: 'two sheets',
+      server: () => weight(slow),
+      first: AppRoute.MeasureForm.href({ search: { day: BEFORE.day } }),
+      second: AppRoute.MeasureForm.href({ search: { day: LATEST.day } }),
+      typed: { at: field('Taille'), first: '70', second: '76' },
+      to: `${LIST}?said=saved`,
+    },
+    {
+      of: 'two seasons',
+      server: () => seasonsOf(slow),
+      first: AppRoute.Season.href({ search: { id: WINTER.id } }),
+      second: AppRoute.Season.href({ search: { id: LAKE.id } }),
+      typed: { at: field('Nom'), first: 'Grand hiver', second: 'Grand lac' },
+      to: '/progression?said=changed',
+    },
+  ] as const
+
+  test.effect.each(PAIRS)(
+    'done, is not opened again from another of the same page: $of',
+    ({ server: of, first, second, typed, to }) => {
+      const { layer, history, server } = appOver(first, of())
+      return Effect.gen(function* () {
+        const play = yield* opened
+        const router = yield* Router.Router
+        yield* play.type(typed.at, typed.first)
+        server.write = '200 millis'
+        yield* play.click(SAVE)
+        yield* router.navigate(ELSEWHERE)
+        yield* TestClock.adjust('2 seconds')
+        yield* router.navigate(second)
+        yield* play.type(typed.at, typed.second)
+        // Where the first leads is read again on the way
+        yield* TestClock.adjust('10 minutes')
+        server.read = '3 seconds'
+        history.go(-2)
+        yield* play.expect(typed.at).toHaveValue(typed.second)
+        yield* TestClock.adjust('5 seconds')
+        yield* play.expect(SAVE).toBeAbsent()
+        assert.deepStrictEqual(history.entries(), [to, ELSEWHERE, second])
+      }).pipe(over(layer))
+    }
+  )
+
   test.effect.each(SENT)(
     'refused, it says why, the rest as it was, and is sent again by the next press: $of',
     ({ url, server: of, send }) => {
