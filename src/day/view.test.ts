@@ -1167,16 +1167,31 @@ describe('the evening’s last words', () => {
     expect(tomorrow('22:00')).toStrictEqual(expected)
   })
 
-  test('say the session the morning moves to tomorrow, as its row does', () => {
-    const view = dayViewOf(
-      dayInput({
-        clock: '20:30',
-        readings: readings({ hrv: 31, resting_hr: 62 }),
-        planned: [session('Seuil', { steps: '3× [interval 10:00 HR zone 4]' })],
-      })
+  // The evening of a red day, with what the calendar holds: its hard session is advised on another day
+  const redEvening = (planned: NonNullable<Situation['planned']>) =>
+    dayViewOf(
+      dayInput({ clock: '20:30', readings: readings({ hrv: 31, resting_hr: 62 }), planned })
     )
-    expect(view.anytime[0]?.detail).toBe('Repoussée à demain')
-    expect(said(view.brief)).toStrictEqual(['Bonsoir.', 'Demain, séance de qualité, 45 min.'])
+  const hard = (day: string) => session('Seuil', { day, steps: '3× [interval 10:00 HR zone 4]' })
+
+  // Tomorrow is free: neither that session nor a rest is said of it before the calendar has it
+  test('say nothing of tomorrow while a move there is only advised, and the session once it is made', () => {
+    const advised = redEvening([hard(DAY)])
+    expect(advised.anytime[0]?.detail).toBe('Report conseillé · demain')
+    expect(said(advised.brief)).toStrictEqual(['Bonsoir.'])
+    expect(advised.check_in.next).toBeNull()
+
+    const moved = redEvening([hard(addDays(DAY, 1))])
+    expect(moved.anytime).toStrictEqual([])
+    expect(said(moved.brief)).toStrictEqual(['Bonsoir.', 'Demain, séance de qualité, 45 min.'])
+    expect(moved.check_in.next).toMatchObject({ name: 'Seuil', minutes: 45 })
+  })
+
+  test('say tomorrow’s own session beside a move advised further', () => {
+    const advised = redEvening([hard(DAY), session('Footing', { day: addDays(DAY, 1) })])
+    expect(advised.anytime[0]?.detail).toBe('Report conseillé · mercredi 9 décembre')
+    expect(said(advised.brief)).toStrictEqual(['Bonsoir.', 'Demain, footing, 45 min.'])
+    expect(advised.check_in.next).toMatchObject({ name: 'Footing', minutes: 45 })
   })
 
   test('say a streak of five days and more, never at night nor beside an illness', () => {
@@ -1295,9 +1310,18 @@ describe('a session’s own words', () => {
       'Repos conseillé',
     ],
     [
-      'a hard one moved on a red day',
+      'a hard one to move to tomorrow on a red day',
       { clock: '07:42', readings: readings({ hrv: 31, resting_hr: 62 }), planned: [quality] },
-      'Repoussée à demain',
+      'Report conseillé · demain',
+    ],
+    [
+      'a hard one to move further on a red day',
+      {
+        clock: '07:42',
+        readings: readings({ hrv: 31, resting_hr: 62 }),
+        planned: [quality, session('Footing', { day: addDays(DAY, 1) })],
+      },
+      'Report conseillé · mercredi 9 décembre',
     ],
   ] as const)('%s', ([, situation, detail]) => {
     expect(detailOf(situation)).toBe(detail)

@@ -109,12 +109,11 @@ const sessionDetail = (decided: SessionDecision, minutes: number | null, today: 
   const lasting = minutes === null ? null : `${Math.round(minutes)} min`
   switch (decided.action) {
     case 'rest': {
-      if (decided.move_to === null) {
-        return 'Repos conseillé'
-      }
-      return decided.move_to === addDays(today, 1)
-        ? 'Repoussée à demain'
-        : `Repoussée au ${longDay(decided.move_to)}`
+      const to = decided.move_to
+      // Advice: the calendar has it today until the move is confirmed
+      return to === null
+        ? 'Repos conseillé'
+        : `Report conseillé · ${to === addDays(today, 1) ? 'demain' : longDay(to)}`
     }
     case 'swap_easy': {
       return `${Math.round(minutes ?? EASY_SWAP_MIN)} min en facile`
@@ -396,18 +395,17 @@ const openGoals = (goals: ReadonlyArray<GoalView> | null) =>
 // The rank a session takes in tomorrow's words: the one that weighs most is said
 const WEIGHT: Record<MorningSession['kind'], number> = { long: 0, quality: 1, easy: 2, strength: 3 }
 
-// Tomorrow as the morning reads it: its heaviest session, one the decision moves there among them,
-// or rest; nothing when nobody plans (no session tomorrow nor this week in the calendar), nor on a
-// day an illness or an injury covers
+// Tomorrow as the calendar has it: its heaviest session, or rest; nothing when nobody plans (no session
+// tomorrow nor this week in the calendar), on a day an illness or an injury covers, nor on a free one
+// the decision advises moving a session to: it is not there yet, and the day is no rest either
 const tomorrowOf = (morning: Morning, planned: DayFacts['planned']): Tomorrow | null => {
-  if (morning.tomorrow.blocked) {
+  const tomorrow = addDays(morning.day, 1)
+  const isAdvised = Arr.some(leftOf(morning), ({ decided }) => decided?.move_to === tomorrow)
+  if (morning.tomorrow.blocked || isAdvised) {
     return null
   }
-  const moved = Arr.flatMap(leftOf(morning), ({ session, decided }) =>
-    decided?.move_to === addDays(morning.day, 1) ? [session] : []
-  )
   const sessions = Arr.sort(
-    [...morning.tomorrow.sessions, ...moved],
+    morning.tomorrow.sessions,
     Order.mapInput(Order.Number, (session: MorningSession) => WEIGHT[session.kind])
   )
   return pipe(

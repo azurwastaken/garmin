@@ -8,10 +8,10 @@ import { Locator, TestHost } from 'effect/ui/testing'
 import { over } from '../../../test/over.ts'
 import { Refused } from '../../api/rpcs.ts'
 import type { DayView } from '../../day/day.ts'
-import { DAY, dayInput } from '../../day/testing.ts'
+import { DAY, dayInput, readings, session as plannedSession } from '../../day/testing.ts'
 import { dayViewOf } from '../../day/view.ts'
 import { addDays } from '../../days.ts'
-import type { Home } from '../../features.ts'
+import type { Home, Theme } from '../../features.ts'
 import { PIANO, playing } from '../../goals/testing.ts'
 import { messageOf } from '../../proactive/words.ts'
 import { dashboardOf } from '../day/testing.ts'
@@ -38,16 +38,30 @@ const red = {
   move_to: MORROW,
 } as const
 const draft = messageOf(red, 'drafts')
+// The evening of the day it is of, its session in the calendar
+const RED_DAY = dayViewOf(
+  dayInput({
+    clock: '19:00',
+    readings: readings({ hrv: 31, resting_hr: 62 }),
+    planned: [plannedSession('Seuil', { steps: '3× [interval 10:00 HR zone 4]', minutes: 50 })],
+  })
+)
 const session = messageOf(red, 'nudge')
 
 // A server holding these messages: closed, one is there no more. `called`: each close and each move. Its
 // answer can be interrupted, which the page's own call cannot: a test that fails then ends at once
 const serverOf = (
   coach: DayView['coach'],
-  options: { readonly home?: Home; readonly refuses?: string } = {}
+  options: {
+    readonly home?: Home
+    readonly theme?: Theme
+    readonly day?: DayView
+    readonly refuses?: string
+  } = {}
 ) => {
   const called: Array<unknown> = []
-  const { home = 'board', refuses } = options
+  const { home = 'board', theme = 'classic', refuses } = options
+  const { day = dayViewOf(dayInput({ clock: '19:00' })) } = options
   let left = coach
   const answer = (call: unknown, done: () => void) =>
     Effect.suspend(() => {
@@ -60,8 +74,8 @@ const serverOf = (
     }).pipe(Effect.delay('1 second'), Effect.interruptible)
   const layer = Layer.mergeAll(
     apiOf({
-      Settings: () => Effect.succeed({ theme: 'classic', home, features: ['today', 'goals'] }),
-      Day: () => Effect.sync(() => ({ ...dayViewOf(dayInput({ clock: '19:00' })), coach: left })),
+      Settings: () => Effect.succeed({ theme, home, features: ['today', 'goals'] }),
+      Day: () => Effect.sync(() => ({ ...day, coach: left })),
       Dashboard: () => Effect.sync(dashboardOf),
       CloseMessage: (closed) =>
         answer(closed, () => {
@@ -180,6 +194,28 @@ describe('the coach’s messages', () => {
       yield* play.expect(title('Bilan du soir')).toBeFocused()
     }).pipe(over(layer))
   })
+
+  // Refuge's board is the one that lists a session without an hour
+  test.effect.each(['board', 'dial', 'thread'] as const)(
+    'say nowhere that a session is moved, before « Garder aujourd’hui » and after: %s',
+    (home) => {
+      const { layer } = serverOf([draft], { home, theme: 'refuge', day: RED_DAY })
+      return Effect.gen(function* () {
+        const play = yield* opened
+        const stays = Effect.gen(function* () {
+          yield* play.expect(Locator.text('Report conseillé · demain')).toHaveCount(1)
+          yield* play.expect(Locator.text('déplacée')).toBeAbsent()
+          // Neither in the evening's sentence nor in the check-in
+          yield* play.expect(Locator.text('Demain')).toBeAbsent()
+        })
+        yield* stays
+        yield* play.click(KEEP)
+        yield* TestClock.adjust('2 seconds')
+        yield* play.expect(card).toBeAbsent()
+        yield* stays
+      }).pipe(over(layer))
+    }
+  )
 
   test.effect('take away what was done with the last of them', () => {
     const { layer } = serverOf([draft, evening])
