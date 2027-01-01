@@ -31,7 +31,8 @@
     "*.jpg",
     "*.ico",
     "*.ttf",
-    "src/strength/movekit.json"
+    "src/strength/movekit.json",
+    "src/weather/answers"
   ],
   "language": "en,fr",
   "enableFiletypes": [
@@ -63,6 +64,7 @@
     "ashwagandha",
     "assetcatalog",
     "athome",
+    "atmo",
     "aujourd",
     "aujourdhui",
     "autoexec",
@@ -150,6 +152,7 @@
     "esnext",
     "etirement",
     "eubivas",
+    "european",
     "excentri",
     "exerc",
     "externus",

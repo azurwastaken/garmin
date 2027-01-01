@@ -1,0 +1,29 @@
+{
+  "latitude": 52.5,
+  "longitude": 13.400002,
+  "generationtime_ms": 0.24235248565673828,
+  "utc_offset_seconds": 0,
+  "timezone": "GMT",
+  "timezone_abbreviation": "GMT",
+  "elevation": 43.0,
+  "hourly_units": {
+    "time": "unixtime",
+    "european_aqi": "EAQI",
+    "alder_pollen": "grains/m³",
+    "birch_pollen": "grains/m³",
+    "grass_pollen": "grains/m³",
+    "mugwort_pollen": "grains/m³",
+    "olive_pollen": "grains/m³",
+    "ragweed_pollen": "grains/m³"
+  },
+  "hourly": {
+    "time": [1798768800, 1798772400, 1798776000, 1798779600, 1798783200, 1798786800, 1798790400],
+    "european_aqi": [18, 18, 18, 18, 18, 21, 22],
+    "alder_pollen": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    "birch_pollen": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    "grass_pollen": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    "mugwort_pollen": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    "olive_pollen": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    "ragweed_pollen": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+  }
+}
