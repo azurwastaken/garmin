@@ -1166,7 +1166,8 @@
   }
   /* A row lower, under the lantern */
   :root .home:has(> .lantern) .day-board::before,
-  :root .home:has(> .lantern) :is(.dial, .day-board > .thread) {
+  :root .home:has(> .lantern) .dial,
+  :root .home:has(> .lantern) .day-board > .thread {
     grid-row-start: 4;
   }
 }
