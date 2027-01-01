@@ -175,15 +175,17 @@ describe('where it stands', () => {
     }
   )
 
-  // « Cette nuit » is over them already; a bed planned before midnight is told apart
+  // Past midnight « Cette nuit » is over them already, and a bed planned before midnight is told apart;
+  // before, a bed past midnight says it
   test.effect.each([
-    { bed: 750, said: 'Coucher prévu00:30' },
-    { bed: 670, said: 'Coucher prévuHier soir23:10' },
-  ])('says the night once over the letter’s bed, past midnight: $said', ({ bed, said }) => {
-    const view = viewAt('00:10', TUESDAY, [piano()], { plan: planned(bed) })
+    { clock: '00:10', bed: 750, title: 'Cette nuit', said: 'Coucher prévu00:30' },
+    { clock: '00:10', bed: 670, title: 'Cette nuit', said: 'Coucher prévuHier soir23:10' },
+    { clock: '20:40', bed: 750, title: 'À venir', said: 'Coucher prévuCette nuit00:30' },
+  ])('says the night once over the letter’s bed: $clock, $said', ({ clock, bed, title, said }) => {
+    const view = viewAt(clock, clock < '05:00' ? TUESDAY : DAY, [piano()], { plan: planned(bed) })
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(HomePage, {})
-      yield* play.expect(Locator.inside(aside, heading('Cette nuit'))).toExist()
+      yield* play.expect(Locator.inside(aside, heading(title))).toExist()
       yield* play.expect(time).toHaveText(said)
     }).pipe(over(pageOf(view, { home: 'thread' }).layer))
   })
