@@ -831,41 +831,76 @@ describe('À mon sujet', () => {
     }).pipe(over(layer))
   })
 
+  // « Rappels » shown, then Back: as it was, but for a write, which went with the page
+  const returned = (play: Playing) =>
+    Effect.gen(function* () {
+      const shown = shownIn(play)
+      yield* goTo('/memoire')
+      yield* play.expect(reminders).toExist()
+      yield* back
+      yield* play.expect(reminders).toBeAbsent()
+      yield* play.expect(held).toBeAbsent()
+      yield* play.expect(refused).toBeAbsent()
+      yield* play.expect(said).toBeAbsent()
+      assert.deepStrictEqual(shownIn(play), shown)
+    })
+
   test.effect('comes back from another page as it was, with nothing under way nor said', () => {
-    const { tracker, layer } = appAt(`${LIST}?form=add`, KEPT)
+    const { tracker, layer } = appAt(LIST, [...KEPT, HOB])
     return Effect.gen(function* () {
       const play = yield* open
+      yield* play.fire(fold('Matériel'), 'toggle', { open: true })
+      yield* play.expect(pencils).toHaveCount(3)
       tracker.state.after = 1000
-      yield* play.type(field, 'Je cours le matin.')
-      yield* play.click(button('Ajouter'))
-      yield* play.expect(button('Ajouter')).toHaveAttribute('aria-disabled', 'true')
-      // The page goes before its answer, which nobody will hear
-      yield* goTo('/memoire')
-      yield* play.expect(reminders).toExist()
+      tracker.state.cut = true
+      yield* play.click(button('Garder'))
+      yield* play.expect(held).toHaveCount(1)
+      yield* returned(play)
+      // A form left while it is sent
+      yield* adding(play)
       yield* back
-      yield* play.expect(field).toHaveValue('Je cours le matin.')
-      yield* play.expect(button('Ajouter')).toHaveAttribute('aria-disabled', false)
-      // Nor one whose form was left first
-      yield* play.click(button('Ajouter'))
-      yield* goTo(LIST)
-      yield* goTo('/memoire')
-      yield* play.expect(reminders).toExist()
-      yield* back
-      yield* play.expect(heading('Par thème')).toExist()
-      yield* follow(play, link('Ajouter'))
-      yield* play.change(theme, 'training')
-      yield* play.type(field, 'Je cours le matin.')
-      yield* play.click(button('Ajouter'))
+      yield* play.expect(held).toHaveCount(1)
+      yield* returned(play)
+      yield* play.click(button('Garder'))
       yield* TestClock.adjust('1 second')
-      yield* play.expect(said).toHaveText('Information ajoutée dans « Entraînement ».')
-      // Nor what was done a second time, its theme still open
-      yield* goTo('/memoire')
-      yield* play.expect(reminders).toExist()
-      yield* back
-      yield* play.expect(link('Modifier «\u00A0Je cours le matin.\u00A0»')).toExist()
-      yield* play.expect(said).toBeAbsent()
+      yield* play.expect(refused).toHaveCount(1)
+      yield* returned(play)
+      tracker.state.cut = false
+      yield* play.click(button('Garder'))
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(said).toHaveText('Information gardée dans « Matériel ».')
+      yield* returned(play)
     }).pipe(over(layer))
   })
+
+  test.effect.each(FORMS)(
+    '« $title » comes back from another page as it was, with nothing under way nor said',
+    ({ opener, sends, controls, fill }) => {
+      const { tracker, layer } = appAt(LIST, [...KEPT, HOB])
+      return Effect.gen(function* () {
+        const play = yield* open
+        yield* play.fire(fold('Matériel'), 'toggle', { open: true })
+        tracker.state.after = 1000
+        tracker.state.cut = true
+        // « Garder » under way
+        yield* play.click(button('Garder'))
+        yield* follow(play, opener)
+        yield* fill(play)
+        yield* play.expect(held).toHaveCount(2)
+        yield* returned(play)
+        yield* play.click(button(sends))
+        yield* play.expect(held).toHaveCount(controls)
+        yield* returned(play)
+        yield* play.click(button(sends))
+        yield* TestClock.adjust('1 second')
+        yield* play.expect(refused).toHaveCount(1)
+        yield* returned(play)
+        // The themes behind it too
+        yield* play.click(button('Annuler'))
+        yield* play.expect(link(`Modifier «\u00A0${MAT.text}\u00A0»`)).toExist()
+      }).pipe(over(layer))
+    }
+  )
 
   // « Rappels » pressed, then Back while it still loads: nothing has changed
   const calls = { Memory: () => Effect.never }
