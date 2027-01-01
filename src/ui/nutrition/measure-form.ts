@@ -96,10 +96,10 @@ type Stage = typeof StageJson.Type
 const ModelJson = Schema.Struct({
   // The date as it is typed. Null, the day it opens on: today, whatever that becomes until something is pressed
   date: Schema.NullOr(Schema.String),
-  // The day on screen, and whether what was typed shows there
+  // The day on screen at the last press, and whether it showed the draft: what was typed, and not saved yet
   day: Schema.String,
-  typed: Json<TypedSheet>(),
-  isTypedHere: Schema.Boolean,
+  draft: Json<TypedSheet>(),
+  isDraftHere: Schema.Boolean,
   stage: StageJson,
 })
 type Model = typeof ModelJson.Type
@@ -107,8 +107,8 @@ type Model = typeof ModelJson.Type
 const OPENED: Model = {
   date: null,
   day: '',
-  typed: {},
-  isTypedHere: false,
+  draft: {},
+  isDraftHere: false,
   stage: StageJson.Typing(),
 }
 
@@ -118,25 +118,22 @@ const MeasureFormProps = Schema.Struct({
 })
 
 // The form over the sheets as they are now, its day's own, and what was typed over it. The day is the date's
-// once that one has come, until then the one on screen. What was typed stays on its day, and follows the date to
-// one without a sheet. A field left empty where the sheet has nothing is as it was
+// once that one has come, until then the one on screen. The draft stays on the day it was typed for, and
+// follows the date to one without a sheet
 const formNow = (model: Model, { route, view: { days, today } }: typeof MeasureFormProps.Type) => {
   const date = model.date ?? Order.min(Order.String)(route.search.day ?? today, today)
   const day = hasCome(date, today) ? date : model.day
   const sheet = entryOn(days, day)
-  const typed: TypedSheet = Struct.omit(
-    model.typed,
-    Arr.filter(
-      PARTS,
-      (part) => sheet?.[part] === undefined && Str.trim(model.typed[part] ?? '') === ''
-    )
-  )
-  const isTypedHere = sheet === null || (model.isTypedHere && day === model.day)
+  const isDraftHere = sheet === null || (model.isDraftHere && day === model.day)
+  // Left empty where the sheet has nothing, a field is as it was
+  const isUntouched = (part: Part) =>
+    sheet?.[part] === undefined && Str.trim(model.draft[part] ?? '') === ''
+  const draft: TypedSheet = Struct.omit(model.draft, Arr.filter(PARTS, isUntouched))
   return {
-    form: { ...model, date, day, typed, isTypedHere },
+    form: { ...model, date, day, draft, isDraftHere },
     sheet,
     // A day that has its own sheet shows its own values
-    typed: isTypedHere ? typed : {},
+    typed: isDraftHere ? draft : {},
   }
 }
 
@@ -177,14 +174,14 @@ export const MeasureForm = Html.component({
     if (form.stage._tag === 'Sending' && !Arr.contains(['Saved', 'Failed'], message._tag)) {
       return $.model
     }
-    const typing = (change: Partial<Model>) =>
-      $.set(formNow({ ...form, ...change, stage: StageJson.Typing() }, $.props).form)
-    // What is pressed is so of the form as it is shown
-    const at = (stage: Stage) => $.set({ ...form, stage })
+    // What is pressed or typed is so on the form as it is shown
+    const at = (stage: Stage, change: Partial<Model> = {}) =>
+      $.set(formNow({ ...form, ...change, stage }, $.props).form)
     const leave = Leave.make({ from: route, to: AppRoute.Measurements.href() }).pipe(Command.asNoop)
     return MeasureMessage.match(message, {
-      ChoseDate: (chosen) => typing({ date: chosen.date }),
-      Typed: ({ part, value }) => typing({ typed: { ...typed, [part]: value }, isTypedHere: true }),
+      ChoseDate: ({ date }) => at(StageJson.Typing(), { date }),
+      Typed: ({ part, value }) =>
+        at(StageJson.Typing(), { draft: { ...typed, [part]: value }, isDraftHere: true }),
       Submitted: () =>
         Result.match(sheetTyped({ day: form.date, typed }, view), {
           onFailure: ({ field, words }) =>
