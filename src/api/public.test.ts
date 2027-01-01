@@ -361,6 +361,14 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           openWorldHint: false,
         })
         expect(inputOf('set_nutrition_plan').required).toContain('phases')
+        expect(hintsOf('measurements')).toMatchObject({ readOnlyHint: true })
+        // It takes a value away when told to, and the same call twice leaves the same sheet
+        expect(hintsOf('log_measurement')).toMatchObject({
+          readOnlyHint: false,
+          destructiveHint: true,
+          idempotentHint: true,
+          openWorldHint: false,
+        })
         expect(hintsOf('supplements')).toMatchObject({ readOnlyHint: true })
         expect(hintsOf('set_supplements')).toMatchObject({
           readOnlyHint: false,
