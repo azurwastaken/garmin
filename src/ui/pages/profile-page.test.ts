@@ -1062,25 +1062,38 @@ describe('À mon sujet', () => {
     }).pipe(over(appAt(LIST, KEPT, { calls: { Profile } }).layer))
   })
 
-  test.effect('reads again once back in front, and keeps what it has when that fails', () => {
-    const { tracker, layer } = appAt(LIST, [...KEPT, HOB])
-    // Out of sight for as long as what it read is good
-    const away = Effect.andThen(TestHost.setVisible(false), TestClock.adjust('1 minute'))
-    return Effect.gen(function* () {
-      const play = yield* open
-      yield* away
-      tracker.state.facts = [...KEPT, HOB, BREAK]
-      yield* TestHost.setVisible(true)
-      // One more goes behind the one being read
-      yield* play.expect(sheet).toHaveText(/2 à lire.*J’ai une plaque de cuisson\./su)
-      yield* away
-      tracker.state.cut = true
-      yield* TestHost.setVisible(true)
-      yield* play.expect(alert).toHaveText('Pas à jour, la dernière lecture a échoué.')
-      yield* play.expect(heading('Mémoire')).toHaveCount(1)
-      yield* play.expect(sheet).toHaveText(/2 à lire/u)
-    }).pipe(over(layer))
-  })
+  test.effect(
+    'reads again once back in front, the focus on the same line, and keeps what it has when that fails',
+    () => {
+      const { tracker, layer } = appAt(LIST, [BATCH, MAT])
+      // Out of sight for as long as what it read is good
+      const again = Effect.all([
+        TestHost.setVisible(false),
+        TestClock.adjust('1 minute'),
+        TestHost.setVisible(true),
+      ])
+      return Effect.gen(function* () {
+        const play = yield* open
+        const pencil = link(`Modifier «\u00A0${MAT.text}\u00A0»`)
+        yield* play.fire(fold('Alimentation'), 'toggle', { open: true })
+        yield* play.focus(pencil)
+        // A line, a theme and a proposal, each above it
+        tracker.state.facts = [BATCH, MAT, FRIDAY, { ...OFFICE, category: 'equipment' }, HOB]
+        yield* again
+        yield* play.expect(sheet).toHaveText(/Dernière.*J’ai une plaque de cuisson\./su)
+        // One more goes behind the one being read
+        tracker.state.facts = [...tracker.state.facts, BREAK]
+        yield* again
+        yield* play.expect(sheet).toHaveText(/2 à lire.*J’ai une plaque de cuisson\./su)
+        tracker.state.cut = true
+        yield* again
+        yield* play.expect(alert).toHaveText('Pas à jour, la dernière lecture a échoué.')
+        yield* play.expect(heading('Mémoire')).toHaveCount(1)
+        yield* play.expect(sheet).toHaveText(/2 à lire/u)
+        yield* play.expect(pencil).toBeFocused()
+      }).pipe(over(layer))
+    }
+  )
 
   test.effect.each(FORMS)(
     '« $title » says what it is for, between the tabs and what the coach uses',
