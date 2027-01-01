@@ -149,16 +149,27 @@ const TRIED = Arr.map(THEMES, ({ category }, n) => ({
   category,
   source: 'experiment' as const,
 }))
-// What takes the list's place: where the focus goes in it, how many controls it has, how it is filled, then the
-// pencil of a line whose theme is open once it is done
+// The pencils of the facts whose theme is open
+const pencils = HtmlLocator.role('link', { name: /^Modifier «/u })
+// What takes the list's place: where the focus goes in it, how many controls it has, how it is filled, what it
+// sends of the fact, then a pencil seen once it is done, and how many are
 const WRITING = {
   first: field,
   controls: 4,
   fill: (play: Playing) =>
     Effect.andThen(play.change(theme, 'training'), play.type(field, 'Je cours le matin.')),
+  call: 'SaveFact',
+  words: { category: 'training', text: 'Je cours le matin.' },
   line: link('Modifier «\u00A0Je cours le matin.\u00A0»'),
+  lines: 1,
 }
-const ASKING = { first: button('Annuler'), controls: 2, fill: () => Effect.void }
+const ASKING = {
+  first: button('Annuler'),
+  controls: 2,
+  fill: () => Effect.void,
+  call: 'DeleteFact',
+  words: {},
+}
 const FIELDS = ['Thème', ...Arr.map(THEMES, ({ name }) => name), 'Information']
 const FORMS = [
   {
@@ -173,6 +184,7 @@ const FORMS = [
       'Annuler',
     ],
     opener: link('Ajouter'),
+    id: null,
     sends: 'Ajouter',
     did: 'Information ajoutée dans « Entraînement ».',
     ...WRITING,
@@ -189,6 +201,7 @@ const FORMS = [
       'Annuler',
     ],
     opener: link(`Modifier «\u00A0${MAT.text}\u00A0»`),
+    id: MAT.id,
     sends: 'Enregistrer',
     did: 'Information modifiée.',
     ...WRITING,
@@ -205,6 +218,7 @@ const FORMS = [
       'Annuler',
     ],
     opener: Locator.inside(sheet, link('Modifier')),
+    id: HOB.id,
     sends: 'Modifier et garder',
     did: 'Information gardée dans « Entraînement ».',
     ...WRITING,
@@ -220,9 +234,11 @@ const FORMS = [
       'Effacer',
     ],
     opener: link(`Effacer «\u00A0${MAT.text}\u00A0»`),
+    id: MAT.id,
     sends: 'Effacer',
     did: 'Information effacée.',
     line: link(`Modifier «\u00A0${OFFICE.text}\u00A0»`),
+    lines: 2,
     ...ASKING,
   },
   {
@@ -236,9 +252,11 @@ const FORMS = [
       'Effacer',
     ],
     opener: Locator.inside(sheet, link('Effacer')),
+    id: HOB.id,
     sends: 'Effacer',
     did: 'Proposition effacée.',
     line: link(`Modifier «\u00A0${MAT.text}\u00A0»`),
+    lines: 3,
     ...ASKING,
   },
 ]
@@ -643,29 +661,28 @@ describe('À mon sujet', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('changes a proposal as it is kept, or erases it once asked', () => {
-    const { tracker, layer } = appAt(LIST, [...KEPT, HOB, BREAK])
-    return Effect.gen(function* () {
-      const play = yield* open
-      yield* follow(play, Locator.inside(sheet, link('Modifier')))
-      yield* play.expect(field).toHaveValue(HOB.text)
-      yield* play.expect(theme).toHaveValue('equipment')
-      yield* play.type(field, 'Je cuisine au gaz.')
-      yield* play.change(theme, 'nutrition')
-      yield* play.click(button('Modifier et garder'))
-      yield* play.expect(said).toHaveText('Information gardée dans « Alimentation ».')
-      assert.strictEqual(yield* urlNow, LIST)
-      yield* follow(play, Locator.inside(sheet, link('Effacer')))
-      yield* play.click(button('Effacer'))
-      yield* play.expect(said).toHaveText('Proposition effacée.')
-      yield* play.expect(said).toBeFocused()
-      yield* play.expect(sheet).toBeAbsent()
-      assert.deepStrictEqual(tracker.called, [
-        ['SaveFact', { id: HOB.id, category: 'nutrition', text: 'Je cuisine au gaz.' }],
-        ['DeleteFact', { id: BREAK.id }],
-      ])
-    }).pipe(over(layer))
-  })
+  test.effect.each(FORMS)(
+    '« $title » sends its fact, then gives its entry to the list, which says so, its theme open',
+    ({ opener, sends, fill, call, id, words, did, line, lines }) => {
+      const { tracker, layer } = appAt(LIST, [...KEPT, HOB])
+      return Effect.gen(function* () {
+        const play = yield* open
+        const router = yield* Router.Router
+        yield* play.fire(fold('Matériel'), 'toggle', { open: true })
+        yield* follow(play, opener)
+        const { index } = router.location()
+        yield* fill(play)
+        yield* play.click(button(sends))
+        yield* play.expect(said).toHaveText(did)
+        yield* play.expect(said).toBeFocused()
+        yield* play.expect(line).toExist()
+        yield* play.expect(pencils).toHaveCount(lines)
+        assert.strictEqual(yield* urlNow, LIST)
+        assert.strictEqual(router.location().index, index)
+        assert.deepStrictEqual(tracker.called, [[call, { id, ...words }]])
+      }).pipe(over(layer))
+    }
+  )
 
   test.effect(
     'a new one is empty, on the first of all the themes, four lines, an example, 300 characters',
@@ -688,60 +705,22 @@ describe('À mon sujet', () => {
       }).pipe(over(appAt(`${LIST}?form=add`, KEPT).layer))
   )
 
-  test.effect('adds one, changes it, erases it, each said until a form opens', () =>
+  test.effect('Back closes a form and returns the focus, Forward opens it on the words kept', () =>
     Effect.gen(function* () {
       const play = yield* open
-      yield* follow(play, link('Ajouter'))
-      yield* play.change(theme, 'training')
-      yield* play.type(field, '  Je cours le matin.\n')
-      yield* play.click(button('Ajouter'))
-      yield* play.expect(said).toHaveText('Information ajoutée dans « Entraînement ».')
-      yield* follow(play, link('Modifier «\u00A0Je cours le matin.\u00A0»'))
-      yield* play.expect(said).toBeAbsent()
-      yield* play.type(field, 'Je cours le soir.')
-      yield* play.click(button('Enregistrer'))
-      yield* play.expect(said).toHaveText('Information modifiée.')
-      yield* follow(play, link('Effacer «\u00A0Je cours le soir.\u00A0»'))
-      yield* play.click(button('Effacer'))
-      yield* play.expect(said).toHaveText('Information effacée.')
-      yield* play.expect(link('Effacer «\u00A0Je cours le soir.\u00A0»')).toBeAbsent()
+      const router = yield* Router.Router
+      const pencil = link(`Modifier «\u00A0${FRIDAY.text}\u00A0»`)
+      yield* follow(play, pencil)
+      assert.strictEqual(yield* urlNow, `${LIST}?form=edit&id=${encodeURIComponent(FRIDAY.id)}`)
+      yield* play.expect(field).toBeFocused()
+      yield* WRITING.fill(play)
+      yield* back
+      assert.strictEqual(yield* urlNow, LIST)
+      yield* play.expect(pencil).toBeFocused()
+      yield* router.forward
+      yield* play.expect(field).toBeFocused()
+      assert.deepStrictEqual(typedIn(play), ['schedule', FRIDAY.text])
     }).pipe(over(appAt(LIST, KEPT).layer))
-  )
-
-  test.effect(
-    'Back closes a form, drops its words, returns the focus; « Annuler » or a write leave no entry',
-    () =>
-      Effect.gen(function* () {
-        const play = yield* open
-        const router = yield* Router.Router
-        yield* goTo(LIST)
-        yield* play.expect(heading('Par thème')).toExist()
-        const pencil = link(`Modifier «\u00A0${FRIDAY.text}\u00A0»`)
-        yield* follow(play, pencil)
-        assert.strictEqual(yield* urlNow, `${LIST}?form=edit&id=${encodeURIComponent(FRIDAY.id)}`)
-        yield* play.expect(field).toBeFocused()
-        yield* play.type(field, 'autre')
-        yield* back
-        assert.strictEqual(yield* urlNow, LIST)
-        yield* play.expect(pencil).toBeFocused()
-        yield* router.forward
-        yield* play.expect(field).toHaveValue(FRIDAY.text)
-        yield* play.expect(field).toBeFocused()
-        const { index } = router.location()
-        yield* play.click(button('Annuler'))
-        assert.strictEqual(yield* urlNow, LIST)
-        assert.strictEqual(router.location().index, index)
-        yield* play.expect(pencil).toBeFocused()
-        yield* follow(play, pencil)
-        yield* play.type(field, 'Je réserve le vendredi.')
-        yield* play.click(button('Enregistrer'))
-        yield* play.expect(said).toHaveText('Information modifiée.')
-        yield* back
-        assert.strictEqual(yield* urlNow, LIST)
-        yield* back
-        yield* back
-        assert.strictEqual(yield* urlNow, '/memoire')
-      }).pipe(over(appAt('/memoire', KEPT).layer))
   )
 
   test.effect('says why it is not saved, for that try alone, and keeps what was typed', () => {
@@ -1015,12 +994,21 @@ describe('À mon sujet', () => {
     }
   )
 
-  test.effect('opens a form, focused, by its address, else the list: no such fact, or form', () =>
+  test.effect('opens a form by its address, its own words, or the list: no such fact or form', () =>
     Effect.gen(function* () {
       const play = yield* open
       assert.deepStrictEqual(typedIn(play), ['nutrition', BATCH.text])
       // Where the browser puts the focus as the page comes
       yield* play.expect(field).toHaveAttribute('autofocus', '')
+      // From one to another, nothing of what was typed
+      yield* WRITING.fill(play)
+      yield* goTo(`${LIST}?form=edit&id=${encodeURIComponent(HOB.id)}`)
+      yield* play.expect(heading('Modifier la proposition')).toExist()
+      assert.deepStrictEqual(typedIn(play), ['equipment', HOB.text])
+      yield* WRITING.fill(play)
+      yield* goTo(`${LIST}?form=add`)
+      yield* play.expect(heading('Ajouter une information')).toExist()
+      assert.deepStrictEqual(typedIn(play), ['schedule', ''])
       yield* goTo(`${LIST}?form=erase&id=${encodeURIComponent(BATCH.id)}`)
       yield* play.expect(button('Annuler')).toHaveAttribute('autofocus', '')
       yield* goTo(`${LIST}?form=other&id=${encodeURIComponent(BATCH.id)}`)
@@ -1029,7 +1017,9 @@ describe('À mon sujet', () => {
       yield* play.expect(heading('Par thème')).toExist()
       yield* goTo(`${LIST}?form=edit`)
       yield* play.expect(heading('Par thème')).toExist()
-    }).pipe(over(appAt(`${LIST}?form=edit&id=${encodeURIComponent(BATCH.id)}`, KEPT).layer))
+    }).pipe(
+      over(appAt(`${LIST}?form=edit&id=${encodeURIComponent(BATCH.id)}`, [...KEPT, HOB]).layer)
+    )
   )
 
   test.effect('without anything, or with a proposal alone', () =>
@@ -1132,45 +1122,52 @@ describe('À mon sujet', () => {
   )
 
   test.effect.each(FORMS)(
-    '« $title » names the page, takes the focus and gives it back, no refusal left from before',
-    ({ title, opener, first }) => {
+    '« $title » names the page, takes the focus and gives it back, nothing left from before',
+    ({ title, opener, first, fill }) => {
       const { tracker, layer } = appAt(LIST, [...KEPT, HOB, BREAK])
       return Effect.gen(function* () {
         const play = yield* open
+        // Its words as it opens; others typed, it is left
         const entered = (waiting: number) =>
           Effect.gen(function* () {
             yield* follow(play, opener)
             yield* play.expect(first).toBeFocused()
             yield* play.expect(held).toHaveCount(waiting)
             yield* play.expect(refused).toBeAbsent()
+            yield* play.expect(said).toBeAbsent()
             assert.strictEqual(play.root.head().title, `${title} · Health`)
+            const words = typedIn(play)
+            yield* fill(play)
             yield* back
             yield* play.expect(opener).toBeFocused()
             yield* play.expect(refused).toBeAbsent()
+            return words
           })
         yield* play.click(button('Garder'))
         yield* play.expect(said).toHaveText('Information gardée dans « Matériel ».')
-        yield* entered(0)
+        const words = yield* entered(0)
         tracker.state.after = 1000
         tracker.state.cut = true
         yield* play.click(button('Garder'))
         // Its buttons wait, its fields are its own
-        yield* entered(2)
+        assert.deepStrictEqual(yield* entered(2), words)
         yield* TestClock.adjust('1 second')
         yield* play.expect(refused).toHaveCount(1)
-        yield* entered(0)
+        assert.deepStrictEqual(yield* entered(0), words)
       }).pipe(over(layer))
     }
   )
 
   test.effect.each(FORMS)(
-    '« $title » is held whole while it is sent, and as it was once refused',
+    '« $title » is held whole while it is sent, as it was once refused, and leaves no entry cancelled',
     ({ opener, sends, controls, fill }) => {
       const { tracker, layer } = appAt(LIST, [...KEPT, HOB])
       return Effect.gen(function* () {
         const play = yield* open
+        const router = yield* Router.Router
         yield* play.fire(fold('Matériel'), 'toggle', { open: true })
         yield* follow(play, opener)
+        const { index } = router.location()
         yield* fill(play)
         yield* play.expect(held).toBeAbsent()
         const shown = shownIn(play)
@@ -1198,6 +1195,8 @@ describe('À mon sujet', () => {
         yield* play.expect(link(`Modifier «\u00A0${MAT.text}\u00A0»`)).toExist()
         yield* play.expect(refused).toBeAbsent()
         yield* play.expect(held).toBeAbsent()
+        assert.strictEqual(yield* urlNow, LIST)
+        assert.strictEqual(router.location().index, index)
       }).pipe(over(layer))
     }
   )
