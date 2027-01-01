@@ -124,7 +124,8 @@ describe('the coach in the settings', () => {
       yield* play.click(SAVE)
       yield* TestClock.adjust('2 seconds')
       assert.deepStrictEqual(called, [{ ...DEFAULT_PREFS, mode: 'nudge' }])
-      yield* play.expect(SAVED).toExist()
+      yield* play.expect(Locator.and(HtmlLocator.role('status'), SAVED)).toExist()
+      yield* play.expect(SAVE).toBeFocused()
       // Gone at the next change
       yield* play.click(radio(/^Coupé/u))
       yield* play.expect(SAVED).toBeAbsent()
