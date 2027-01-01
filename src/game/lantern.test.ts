@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest'
 import { instantOf } from '../caffeine/intake.ts'
 import type { Instant } from '../caffeine/intake.ts'
 import type { DayState } from '../goals/adherence.ts'
-import { awayDays } from '../goals/facts.ts'
+import { awayDays, restingDays } from '../goals/facts.ts'
 import type { Goal } from '../goals/goal.ts'
 import { knownOn, methodOf, pianoGoal, PLAY, playing, SING, ticksFrom } from '../goals/testing.ts'
 import type { StatusKind, StatusPeriod } from '../morning/status.ts'
@@ -79,6 +79,17 @@ describe('the days of the lantern', () => {
     expect(lanternOf(litDays({ ...nothing, goals })).days).toBe(23)
   })
 
+  test('asks nothing of the first day of an action, gone by undone', () => {
+    // Every day from a Monday on, chosen that evening; a meal on its eve
+    const from = '2026-12-14'
+    const begun = pianoGoal({
+      method: methodOf([playing({ from, per_week: 7 })], { from }),
+      ticks: ticksFrom(from, '.kkkkkk kkk'),
+    })
+    const goals = [{ goal: begun, known: knownOn(TODAY) }]
+    expect(lanternOf(litDays({ ...nothing, goals, meals: new Set(['2026-12-13']) })).days).toBe(10)
+  })
+
   test('counts a day once, a meal as an action, and an ill day only when it is held', () => {
     const goals = [read('kkkkk.. kkkkk.. kkkkk.. kk')]
     const days = (reads: Partial<LanternReads>) =>
@@ -96,6 +107,21 @@ describe('the days of the lantern', () => {
     expect(days({ statuses: lasting('ill'), meals })).toBe(18)
   })
 
+  test('holds a day by its short version, never by less', () => {
+    // Every day from Monday the 14th: whole, ten minutes, then ten or five on the Wednesday
+    const from = '2026-12-14'
+    const days = (amount: number) => {
+      const goal = pianoGoal({
+        method: methodOf([playing({ from, per_week: 7 })], { from }),
+        ticks: [...ticksFrom(from, 'ks'), { action: PLAY, day: '2026-12-16', amount }],
+      })
+      const wall = { day: '2026-12-17', clock: '12:00' }
+      const goals = [{ goal, known: knownOn(wall.day) }]
+      return lanternOf(litDays({ ...nothing, wall, goals })).days
+    }
+    expect([days(10), days(5)]).toStrictEqual([3, 0])
+  })
+
   test('asks of a week only its days at home, at whichever end a trip falls', () => {
     // Two weeks held at five a week; the third away but for two days, which ask for one of them
     const days = (letters: string, from: string, to: string) => {
@@ -109,6 +135,37 @@ describe('the days of the lantern', () => {
     const last = (letters: string) => days(letters, '2026-12-16', '2026-12-20')
     expect([first('.....k.'), last('k......')]).toStrictEqual([11, 11])
     expect([first('.......'), last('.......')]).toStrictEqual([0, 0])
+  })
+
+  test('passes over a day an injury rests its action on, or the data cannot tell', () => {
+    // Its action needs the body: the injury rests it from Wednesday to yesterday
+    const injured = [
+      { kind: 'injured' as const, from: '2026-12-16', to: '2026-12-23', note: 'repos' },
+    ]
+    const resting = restingDays(injured, { from: '2026-11-30', to: TODAY }, true)
+    const goal = pianoGoal({
+      needs_body: true,
+      ticks: ticksFrom('2026-11-30', 'kkkkk.. kkkkk.. kk'),
+    })
+    const rested = [{ goal, known: knownOn(TODAY, { resting }) }]
+    expect(lanternOf(litDays({ ...nothing, goals: rested, statuses: injured })).days).toBe(12)
+    // Steps every day from a Sunday: Monday too few, Tuesday enough, Wednesday unread, Thursday
+    // enough; on the Friday, a week short already
+    const from = '2026-12-13'
+    const FRIDAY = '2026-12-18'
+    const check = { metric: 'steps' as const, at_least: 8000 }
+    const walking = pianoGoal({
+      method: methodOf([playing({ from, per_week: 7, dose: null, check })], { from }),
+    })
+    const steps = new Map([
+      ['2026-12-14', 3000],
+      ['2026-12-15', 9000],
+      ['2026-12-17', 9000],
+    ])
+    const known = knownOn(FRIDAY, { facts: new Map([['steps' as const, steps]]) })
+    const wall = { day: FRIDAY, clock: '12:00' }
+    const unread = litDays({ ...nothing, wall, goals: [{ goal: walking, known }] })
+    expect(lanternOf(unread).days).toBe(2)
   })
 
   test('leaves yesterday its evening, until five in the morning', () => {
@@ -242,7 +299,12 @@ describe('the days of the lantern', () => {
     const THURSDAY = '2026-12-17'
     const ticks = ticksFrom(FIRST, 'kkkkk.. kkkkk..')
     const closed = rowOf({ ticks, state: { kind: 'reached', on: '2026-12-16' } }, { day: THURSDAY })
-    const past = [{ ...methodOf(), until: '2026-12-16', ended: 'closed' as const }]
+    // Its method of before was replaced at the end of a week: each one ended its own way
+    const second = methodOf([playing({ from: '2026-12-07' })], { from: '2026-12-07' })
+    const past = [
+      { ...methodOf(), until: '2026-12-06', ended: 'replaced' as const },
+      { ...second, until: '2026-12-16', ended: 'closed' as const },
+    ]
     const method = methodOf([playing({ id: SING, from: THURSDAY })], { from: THURSDAY })
     expect([closed, rowOf({ ticks, past, method }, { day: THURSDAY })]).toStrictEqual([10, 10])
   })

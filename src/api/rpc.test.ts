@@ -328,6 +328,8 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
 
         const meal = yield* run(client, (api) => api.LogMeal({ kind: 'dinner', note: 'pâtes' }))
         expect(yield* lantern).toMatchObject({ days: 1, stage: 1 })
+        // The nutrition off, its meals feed nothing
+        expect(yield* under(['game', 'goals'])).toMatchObject({ days: 0 })
         // Goals that do not read: no lantern, rather than one that forgets them
         yield* brokenFile('goals.json')
         expect(yield* under(['game', 'goals', 'nutrition'])).toBeNull()
