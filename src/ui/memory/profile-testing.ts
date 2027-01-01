@@ -61,13 +61,13 @@ const CUT = new RpcClientError.RpcClientError({
   reason: new RpcClientError.RpcClientDefect({ message: 'Failed to fetch', cause: null }),
 })
 
-// The facts behind the page's writes, each call kept in order; `after`: how long an answer takes; `cut`: none
-// comes
+// The facts behind the page's writes, each call kept in order; `after`: how long an answer takes; `reading`: how
+// long the facts take to be read; `cut`: nothing comes
 export const profileTrackerOf = (
   initial: Facts,
   options: { readonly features?: ReadonlyArray<Feature> } = {}
 ) => {
-  const state = { facts: initial, after: 0, cut: false }
+  const state = { facts: initial, after: 0, reading: 0, cut: false }
   const called: Array<readonly [string, unknown]> = []
   const answer = <A>(tag: string, payload: unknown, change: () => FactChange<A>) =>
     Effect.gen(function* () {
@@ -88,11 +88,14 @@ export const profileTrackerOf = (
       Effect.suspend(() =>
         state.cut
           ? Effect.fail(CUT)
-          : Effect.succeed({
-              today: '2026-11-17',
-              facts: state.facts,
-              features: options.features ?? ['memory', 'goals'],
-            })
+          : Effect.delay(
+              Effect.succeed({
+                today: '2026-11-17',
+                facts: state.facts,
+                features: options.features ?? ['memory', 'goals'],
+              }),
+              state.reading
+            )
       ),
     KeepFact: (payload: Parameters<NonNullable<Calls['KeepFact']>>[0]) =>
       answer('KeepFact', payload, () => accepted(state.facts, payload.id, AT)),

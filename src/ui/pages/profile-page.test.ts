@@ -648,6 +648,31 @@ describe('À mon sujet', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('holds its buttons until the list shows what is done, then says it', () => {
+    const { tracker, layer } = appAt(LIST, [...KEPT, HOB, BREAK])
+    return Effect.gen(function* () {
+      const play = yield* open
+      tracker.state.reading = 1000
+      yield* play.click(button('Garder'))
+      yield* play.expect(held).toHaveCount(1)
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(said).toHaveText('Information gardée dans « Matériel ».')
+      // The next one is free
+      yield* play.expect(held).toBeAbsent()
+      yield* follow(play, link('Ajouter'))
+      yield* play.type(field, 'Je cours le matin.')
+      yield* play.click(button('Ajouter'))
+      yield* play.expect(held).toHaveCount(4)
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(said).toHaveText('Information ajoutée dans « Emploi du temps ».')
+      yield* follow(play, link('Effacer «\u00A0Je cours le matin.\u00A0»'))
+      yield* play.click(button('Effacer'))
+      yield* play.expect(held).toHaveCount(2)
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(said).toHaveText('Information effacée.')
+    }).pipe(over(layer))
+  })
+
   test.effect('comes back from another page with the words typed, and nothing under way', () => {
     const { tracker, layer } = appAt(`${LIST}?form=add`, KEPT)
     return Effect.gen(function* () {
