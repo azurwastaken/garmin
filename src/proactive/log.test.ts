@@ -290,10 +290,11 @@ describe('the morning’s message', () => {
   const shown = (planned: MorningInputs['planned'], now = log, instant = INSTANT) =>
     Arr.map(
       queueOf(eventsOn(planned, instant), { prefs: DRAFTS, log: now, at: instant }),
-      (event) => (event.reason === 'morning' ? event.session.name : event.reason)
+      (event) => (event.reason === 'morning' ? event.session.id : event.reason)
     )
   // Moved, it is another entry of the calendar
   const MOVED = { ...RUN, id: 33, day: TUESDAY }
+  const NAMESAKE = { ...RUN, id: 13 }
 
   test('is of the first session alone, and says none of the second once that one has its answer', () => {
     const entry = { at: instantOf(INSTANT), reason: 'morning', session: 11, went: { kind: 'app' } }
@@ -311,12 +312,14 @@ describe('the morning’s message', () => {
     }
   })
 
-  test.for<[string, ReadonlyArray<string>, Parameters<typeof shown>]>([
-    ['as it was said', ['Sortie longue'], [[RUN, LIFT]]],
-    ['the calendar’s order changed', ['Sortie longue'], [[LIFT, RUN]]],
+  test.for<[string, ReadonlyArray<number>, Parameters<typeof shown>]>([
+    ['as it was said', [11], [[RUN, LIFT]]],
+    ['the calendar’s order changed', [11], [[LIFT, RUN]]],
     ['moved, the answer lost on its way', [], [[LIFT, MOVED]]],
     ['erased on Garmin', [], [[LIFT]]],
-    ['the other one gone', ['Sortie longue'], [[RUN]]],
+    ['the other one gone', [11], [[RUN]]],
+    ['another of its name before it', [11], [[NAMESAKE, RUN]]],
+    ['moved, another of its name left', [], [[NAMESAKE, MOVED]]],
     [
       'written by the version before',
       [],

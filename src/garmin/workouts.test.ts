@@ -402,6 +402,36 @@ layer(TestLayer, { excludeTestServices: true })('GarminWorkouts', (test) => {
     })
   )
 
+  test.effect('moves the entry of its id, beside another of its name that day', () =>
+    Effect.gen(function* () {
+      const workouts = yield* GarminWorkouts
+      const date = '2099-01-22'
+      const daysById = Effect.map(planned(), (rows) =>
+        Arr.flatMap(rows, ({ day, id }) => (day < '2099-02-01' ? [[id, day]] : []))
+      )
+      const [stays] = yield* planned()
+      yield* workouts.schedule({
+        workout_id: stays?.workout_id ?? 0,
+        date,
+        allow_shared_days: true,
+      })
+      const goes = calendar.at(-1)?.id ?? 0
+      expect(yield* daysById).toStrictEqual([
+        [stays?.id, date],
+        [goes, date],
+      ])
+      const to = '2099-01-27'
+      yield* workouts.move({ schedule_id: goes, name: EASY.name, from: date, to })
+      const moved = calendar.at(-1)?.id ?? 0
+      expect(yield* daysById).toStrictEqual([
+        [stays?.id, date],
+        [moved, to],
+      ])
+      // As the tests after it expect it
+      yield* workouts.unschedule({ schedule_id: moved, date: to, name: EASY.name })
+    })
+  )
+
   // The first entry of the calendar, to the day after the last move
   const nextMove = (to: string) =>
     Effect.map(planned(), (rows) => {
