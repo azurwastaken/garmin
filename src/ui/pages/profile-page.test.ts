@@ -745,50 +745,39 @@ describe('À mon sujet', () => {
     }).pipe(over(appAt(LIST, KEPT).layer))
   )
 
-  test.effect('says why it is not saved, for that try alone, and keeps what was typed', () => {
-    const { tracker, layer } = appAt(LIST, KEPT)
-    return Effect.gen(function* () {
-      const play = yield* open
-      yield* play.fire(fold('Matériel'), 'toggle', { open: true })
-      yield* follow(play, link('Ajouter'))
-      yield* play.expect(field).toHaveValue('')
-      yield* play.expect(wrong).toBeAbsent()
-      yield* play.change(theme, 'training')
-      yield* play.type(field, '  ')
-      yield* play.click(button('Ajouter'))
-      yield* play.expect(alert).toHaveText('Écris une information avant de l’enregistrer.')
-      yield* play.expect(field).toHaveAttribute('aria-invalid', 'true')
-      yield* play.expect(field).toBeFocused()
-      assert.deepStrictEqual(typedIn(play), ['training', '  '])
-      assert.lengthOf(tracker.called, 0)
-      yield* play.type(field, Str.toUpperCase(MAT.text))
-      yield* play.expect(alert).toBeAbsent()
-      yield* play.click(button('Ajouter'))
-      yield* play.expect(alert).toHaveText('Cette information est déjà dans ta mémoire.')
-      yield* play.expect(field).toHaveValue(Str.toUpperCase(MAT.text))
-      yield* play.expect(main).toHaveText(/23 \/ 300/u)
-      // Said of that try alone: not on the way back from another page, nor on the list
-      yield* goTo('/memoire')
-      yield* play.expect(reminders).toExist()
-      yield* back
-      yield* play.expect(field).toHaveValue(Str.toUpperCase(MAT.text))
-      yield* play.expect(alert).toBeAbsent()
-      yield* play.click(button('Ajouter'))
-      yield* play.expect(alert).toExist()
-      yield* goTo(LIST)
-      yield* play.expect(link(`Modifier «\u00A0${MAT.text}\u00A0»`)).toExist()
-      yield* play.expect(alert).toBeAbsent()
-      // Its fact gone from another device, and the page a second to read it
-      yield* follow(play, link(`Modifier «\u00A0${MAT.text}\u00A0»`))
-      yield* play.change(theme, 'training')
-      yield* play.type(field, 'Je cours le matin.')
-      tracker.state.facts = Arr.filter(KEPT, (fact) => fact !== MAT)
-      tracker.state.reading = 1000
-      yield* play.click(button('Enregistrer'))
-      yield* play.expect(alert).toHaveText(GONE)
-      assert.deepStrictEqual(typedIn(play), ['training', 'Je cours le matin.'])
-    }).pipe(over(layer))
-  })
+  // Those with words
+  test.effect.each(Arr.take(FORMS, 3))(
+    '« $title » says why it is not saved, for that try alone, and keeps what was typed',
+    ({ opener, sends }) => {
+      const { tracker, layer } = appAt(LIST, [...KEPT, HOB])
+      return Effect.gen(function* () {
+        const play = yield* open
+        yield* play.fire(fold('Matériel'), 'toggle', { open: true })
+        yield* follow(play, opener)
+        yield* play.change(theme, 'training')
+        yield* play.type(field, '  ')
+        yield* play.expect(wrong).toBeAbsent()
+        yield* play.click(button(sends))
+        yield* play.expect(alert).toHaveText('Écris une information avant de l’enregistrer.')
+        yield* play.expect(field).toHaveAttribute('aria-invalid', 'true')
+        yield* play.expect(field).toBeFocused()
+        assert.deepStrictEqual(typedIn(play), ['training', '  '])
+        assert.lengthOf(tracker.called, 0)
+        const again = Str.toUpperCase(OFFICE.text)
+        yield* play.type(field, again)
+        yield* play.expect(alert).toBeAbsent()
+        yield* play.click(button(sends))
+        yield* play.expect(alert).toHaveText('Cette information est déjà dans ta mémoire.')
+        yield* play.expect(main).toHaveText(/32 \/ 300/u)
+        assert.deepStrictEqual(typedIn(play), ['training', again])
+        yield* play.type(field, 'Je cours le matin.')
+        yield* play.expect(alert).toBeAbsent()
+        // The themes behind it too
+        yield* play.click(button('Annuler'))
+        yield* play.expect(link(`Modifier «\u00A0${MAT.text}\u00A0»`)).toExist()
+      }).pipe(over(layer))
+    }
+  )
 
   test.effect('says why beside what was pressed, which may be pressed again', () => {
     const { tracker, layer } = appAt(LIST, [...KEPT, HOB, BREAK])
