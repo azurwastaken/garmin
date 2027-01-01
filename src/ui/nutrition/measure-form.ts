@@ -182,7 +182,7 @@ export const MeasureForm = Html.component({
             Equal.equals(change, {})
               ? $.run(leave)
               : $.evolve({ stage: StageJson.Sending() }).run(
-                  SaveMeasurements.make({ day, change }).pipe(
+                  SaveMeasurements.make({ day: date, change }).pipe(
                     Command.match({
                       onSuccess: () => MeasureMessage.Saved(),
                       onFailure: (error) => MeasureMessage.Failed({ reason: failureOf(error) }),

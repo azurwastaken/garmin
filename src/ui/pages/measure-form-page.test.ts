@@ -8,6 +8,7 @@ import { Locator } from 'effect/ui/testing'
 
 import { over } from '../../../test/over.ts'
 import { Refused } from '../../api/rpcs.ts'
+import { measurementsView } from '../../nutrition/measure.ts'
 import type { Entry } from '../../nutrition/measure.ts'
 import { appOver, follow, opened } from '../food/testing.ts'
 import { BEFORE, LATEST, OLDEST, TODAY, weightOf } from '../nutrition/testing.ts'
@@ -228,6 +229,29 @@ describe('the form', () => {
       yield* router.back
       yield* play.expect(DAY).toHaveValue(TODAY)
       yield* play.expect(WAIST).toHaveValue('76')
+    }).pipe(over(layer))
+  })
+
+  test.effect('is of the date it shows, once that one has come', () => {
+    let today = TODAY
+    const { layer, history, saved } = appOver(
+      LIST,
+      weightOf({}, { Measurements: () => Effect.sync(() => measurementsView([LATEST], today)) })
+    )
+    return Effect.gen(function* () {
+      const play = yield* opened
+      const router = yield* Router.Router
+      yield* router.navigate(NOTE)
+      yield* play.type(WAIST, '76')
+      yield* play.type(DAY, '2026-12-29')
+      yield* router.back
+      yield* play.expect(title('Mensurations')).toExist()
+      today = '2026-12-29'
+      yield* TestClock.adjust('2 minutes')
+      history.go(1)
+      yield* play.expect(DAY).toHaveAttribute('max', today)
+      yield* play.submit(WAIST)
+      assert.deepStrictEqual(saved, [{ day: today, change: { waist: 76 } }])
     }).pipe(over(layer))
   })
 
