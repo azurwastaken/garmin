@@ -74,6 +74,8 @@ const said = inMain(HtmlLocator.role('status'))
 const alert = HtmlLocator.role('alert')
 const sheet = Locator.className('profile-sheet')
 const tab = inMain(link('À mon sujet'))
+// « Ajouter », or « Ajouter une information » while nothing is kept
+const more = inMain(HtmlLocator.role('link', { name: /^Ajouter/u }))
 const GONE = 'Cette information n’est plus disponible.'
 // The page of the first tab
 const reminders = Locator.className('memory-page')
@@ -109,8 +111,12 @@ const refused = Locator.and(alert, Locator.text('Le serveur ne répond pas.'))
 // The theme and the words of the form, when one is shown
 const typedIn = (play: Playing) =>
   Arr.map([...play.root.all(theme), ...play.root.all(field)], (node) => HtmlLocator.value(node))
-// What the page says but for what a write said, then what is typed in it
+// The page's name to the browser, the tab lit, what it says but for what a write said, what is typed in it
 const shownIn = (play: Playing) => [
+  play.root.head().title,
+  ...Arr.map(play.root.all(inMain(Locator.attr('aria-current', 'page'))), (node) =>
+    Locator.textOf(node)
+  ),
   Arr.reduce(
     [...play.root.all(alert), ...play.root.all(said)],
     Locator.textOf(play.root.get(main)),
@@ -489,43 +495,59 @@ describe('À mon sujet', () => {
     }
   )
 
+  // What is sent with the list shown: « Garder », or a form then left
+  const adding = (play: Playing) =>
+    Effect.gen(function* () {
+      yield* follow(play, more)
+      yield* play.type(field, 'Je cours le matin.')
+      yield* play.click(button('Ajouter'))
+    })
+  const keeping = { send: (play: Playing) => play.click(button('Garder')), holding: 1 }
+  const leaving = { send: (play: Playing) => Effect.andThen(adding(play), back), holding: 0 }
+
   test.effect.each([
-    { list: 'the themes', facts: KEPT },
-    { list: '« Rien en mémoire »', facts: [] },
-  ])('$list and the sheet stay whole, whatever is sent, refused or done', ({ facts }) => {
-    const { tracker, layer } = appAt(LIST, [...facts, HOB, BREAK])
-    return Effect.gen(function* () {
-      const play = yield* open
-      const bin = Locator.inside(sheet, link('Effacer'))
-      yield* play.expect(sheet).toExist()
-      const shown = shownIn(play)
-      tracker.state.after = 1000
-      tracker.state.cut = true
-      yield* play.click(button('Garder'))
-      yield* play.expect(held).toHaveCount(1)
-      assert.deepStrictEqual(shownIn(play), shown)
-      // A form opened then left
-      yield* follow(play, bin)
-      yield* back
-      yield* play.expect(bin).toBeFocused()
-      yield* play.expect(held).toHaveCount(1)
-      assert.deepStrictEqual(shownIn(play), shown)
-      yield* TestClock.adjust('1 second')
-      yield* play.expect(refused).toHaveCount(1)
-      assert.deepStrictEqual(shownIn(play), shown)
-      tracker.state.cut = false
-      yield* follow(play, bin)
-      yield* play.click(button('Effacer'))
-      yield* TestClock.adjust('1 second')
-      yield* play.expect(said).toHaveText('Proposition effacée.')
-      const done = shownIn(play)
-      // As it is once a form was opened, then left
-      yield* follow(play, bin)
-      yield* back
-      yield* play.expect(bin).toBeFocused()
-      assert.deepStrictEqual(shownIn(play), done)
-    }).pipe(over(layer))
-  })
+    { list: 'the themes, two proposals', facts: [...KEPT, HOB, BREAK], ...keeping },
+    { list: 'the themes, one proposal', facts: [...KEPT, HOB], ...keeping },
+    { list: 'the themes alone', facts: KEPT, ...leaving },
+    { list: 'nothing kept, two proposals', facts: [HOB, BREAK], ...keeping },
+    { list: 'nothing kept, one proposal', facts: [HOB], ...keeping },
+    { list: 'nothing at all', facts: [], ...leaving },
+  ])(
+    '$list: the page stays whole, whatever is sent, refused or done',
+    ({ facts, send, holding }) => {
+      const { tracker, layer } = appAt(LIST, facts)
+      return Effect.gen(function* () {
+        const play = yield* open
+        yield* play.expect(more).toExist()
+        const shown = shownIn(play)
+        tracker.state.after = 1000
+        tracker.state.cut = true
+        yield* send(play)
+        yield* play.expect(more).toExist()
+        yield* play.expect(held).toHaveCount(holding)
+        assert.deepStrictEqual(shownIn(play), shown)
+        // A form opened then left
+        yield* follow(play, more)
+        yield* back
+        yield* play.expect(more).toBeFocused()
+        yield* play.expect(held).toHaveCount(holding)
+        assert.deepStrictEqual(shownIn(play), shown)
+        yield* TestClock.adjust('1 second')
+        yield* play.expect(refused).toHaveCount(1)
+        assert.deepStrictEqual(shownIn(play), shown)
+        // One added, then erased
+        tracker.state.cut = false
+        yield* adding(play)
+        yield* TestClock.adjust('1 second')
+        yield* play.expect(said).toExist()
+        yield* follow(play, link('Effacer «\u00A0Je cours le matin.\u00A0»'))
+        yield* play.click(button('Effacer'))
+        yield* TestClock.adjust('1 second')
+        yield* play.expect(said).toHaveText('Information effacée.')
+        assert.deepStrictEqual(shownIn(play), shown)
+      }).pipe(over(layer))
+    }
+  )
 
   test.effect('a refusal takes the focus to the tab only when what was pressed is gone', () => {
     const { tracker, layer } = appAt(LIST, [...KEPT, HOB, BREAK])
@@ -917,33 +939,6 @@ describe('À mon sujet', () => {
       yield* alone.expect(main).toHaveText(/Garder.*Rien en mémoire.*Ajouter une information/su)
     }).pipe(Effect.scoped)
   )
-
-  test.effect('has nothing at all once the last one goes, sent, refused or done', () => {
-    const { tracker, layer } = appAt(LIST, [HOB])
-    const nothing =
-      /^MémoireQue veux-tu que le coach garde en tête \?RappelsÀ mon sujet.*À mon sujetRien en mémoire pour l’instantTu peux préciser tes horaires, le matériel que tu as chez toi ou ce qui t’aide à tenir une habitude\.Ajouter une informationCe que le coach utilise/u
-    return Effect.gen(function* () {
-      const play = yield* open
-      // Erased from another device
-      tracker.state.facts = []
-      yield* play.click(button('Garder'))
-      yield* play.expect(alert).toHaveText(GONE)
-      yield* play.expect(main).toHaveText(nothing)
-      yield* follow(play, link('Ajouter une information'))
-      yield* play.type(field, 'Je cours le matin.')
-      tracker.state.after = 1000
-      yield* play.click(button('Ajouter'))
-      // Left before its answer
-      yield* back
-      yield* play.expect(main).toHaveText(nothing)
-      yield* TestClock.adjust('1 second')
-      yield* follow(play, link('Effacer «\u00A0Je cours le matin.\u00A0»'))
-      yield* play.click(button('Effacer'))
-      yield* TestClock.adjust('1 second')
-      yield* play.expect(said).toHaveText('Information effacée.')
-      yield* play.expect(main).toHaveText(nothing)
-    }).pipe(over(layer))
-  })
 
   test.effect('is the memory part’s, and names the goals only while they are on', () =>
     Effect.gen(function* () {
