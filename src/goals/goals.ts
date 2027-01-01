@@ -72,6 +72,12 @@ export interface Replaced<A> {
   readonly replaced: A | null
 }
 
+// One read of every goal, and when: each as it is seen that day, with what its days are judged by
+export interface Seen {
+  readonly at: number
+  readonly goals: ReadonlyArray<{ readonly view: GoalView; readonly read: Read }>
+}
+
 export class Goals extends Context.Service<
   Goals,
   {
@@ -79,6 +85,8 @@ export class Goals extends Context.Service<
     readonly views: Effect.Effect<ReadonlyArray<GoalView>, Unreadable | SqlError.SqlError>
     // The same, with what the app knows of their days alone, whatever parts are on
     readonly reads: Effect.Effect<ReadonlyArray<Read>, Unreadable | SqlError.SqlError>
+    // The views with the reads they are made of, for what counts both
+    readonly seen: Effect.Effect<Seen, Unreadable | SqlError.SqlError>
     readonly create: (input: GoalInput) => Effect.Effect<Goal, Refusal>
     readonly edit: (id: Instant, edit: GoalEdit) => Effect.Effect<Goal, Refusal>
     readonly setState: (id: Instant, to: Goal['state']['kind']) => Effect.Effect<Goal, Refusal>
@@ -173,15 +181,21 @@ export class Goals extends Context.Service<
         return { at, goals, metrics, knownOf }
       })
       const seen = Effect.flatMap(metricsOn, seenWith)
+      type Held = Effect.Success<typeof seen>
+      const viewsOf = ({ goals, knownOf }: Held) => goalViews(goals, knownOf)
+      const readsOf = ({ goals, knownOf }: Held): ReadonlyArray<Read> =>
+        Arr.map(goals, (goal) => ({ goal, known: knownOf(goal) }))
 
       const orRefused = <A>(result: Result.Result<A, string>) =>
         Effect.mapError(Effect.fromResult(result), (message) => new ChangeRefused({ message }))
 
       return {
-        views: Effect.map(seen, ({ goals, knownOf }) => goalViews(goals, knownOf)),
-        reads: Effect.map(seenWith(METRICS), ({ goals, knownOf }) =>
-          Arr.map(goals, (goal) => ({ goal, known: knownOf(goal) }))
-        ),
+        views: Effect.map(seen, viewsOf),
+        reads: Effect.map(seenWith(METRICS), readsOf),
+        seen: Effect.map(seen, (held) => ({
+          at: held.at,
+          goals: Arr.zipWith(viewsOf(held), readsOf(held), (view, read) => ({ view, read })),
+        })),
         create: (input) =>
           Effect.flatMap(Clock.currentTimeMillis, (at) =>
             files.update(FILE, (current) => createdGoal(current, input, at))

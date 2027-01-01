@@ -353,8 +353,8 @@ export type GoalInput = typeof GoalInputJson.Type
 // What changes in a goal, the rest left as it is
 export type GoalEdit = Partial<Omit<GoalInput, 'measure'>>
 
-const CLOSED = 'Cet objectif est terminé. Rouvre-le d’abord.'
-const GONE = 'Cet objectif n’existe plus.'
+export const CLOSED = 'Cet objectif est terminé. Rouvre-le d’abord.'
+export const GONE = 'Cet objectif n’existe plus.'
 const PAST = 'Cette date est déjà passée.'
 const NO_ACTION = 'Cette action n’est plus dans la méthode suivie.'
 const CROWDED = 'Deux objectifs sont déjà en avant. Passe-en un en entretien d’abord.'
