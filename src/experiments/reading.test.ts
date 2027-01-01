@@ -339,8 +339,10 @@ const asked = (goal: Partial<Goal>, extra: Partial<Known> = {}, periods = PERIOD
 
 describe('what a goal asked in the trial, beside before it', () => {
   // Another form of the action from a day on
-  const since = (from: string, to: Partial<Action>) =>
-    methodOf([playing({ from, ...to })], { former: [{ ...playing(), until: addDays(from, -1) }] })
+  const since = (from: string, to: Partial<Action>, was: Partial<Action> = {}) =>
+    methodOf([playing({ from, ...to })], {
+      former: [{ ...playing(was), until: addDays(from, -1) }],
+    })
 
   test.for<[string, Partial<Action>, 'less' | 'more' | null]>([
     ['fewer times a week', { per_week: 4 }, 'less'],
@@ -361,9 +363,12 @@ describe('what a goal asked in the trial, beside before it', () => {
   })
 
   test('is an average day of each side, whatever day it changed', () => {
-    const four = (from: string) => asked({ method: since(from, { per_week: 4 }) })
-    expect(four('2026-11-02')).toBe('less')
-    expect(four('2026-11-23')).toBe('less')
+    const ticked = { dose: null }
+    const four = (from: string) =>
+      asked({ method: since(from, { ...ticked, per_week: 4 }, ticked) })
+    // Five on the first day of the 28 alone, or four on the last of the 14
+    expect(four('2026-10-20')).toBe('less')
+    expect(four('2026-11-29')).toBe('less')
     expect(four('2026-10-19')).toBeNull()
     expect(four('2026-11-30')).toBeNull()
   })
@@ -524,6 +529,12 @@ describe('a goal read from the night', () => {
     expect(goalSays({ method: methodOf([long]) }, { facts })).toStrictEqual(
       times([28, 14], [60, 80], [3, 4])
     )
+  })
+
+  test('asks the same of a length a binary number does not hold', () => {
+    const long = playing({ dose: null, check: { metric: 'sleep_h', at_least: 7.3 } })
+    const facts = factsOf('sleep_h', daysIn({ from: '2026-10-20', to: '2026-11-30' }), () => 7.5)
+    expect(asked({ method: methodOf([long]) }, { facts })).toBeNull()
   })
 })
 
