@@ -98,7 +98,9 @@ changed. What it sends:
   into a single file, and passes `PRAGMA integrity_check` before it leaves the Mac. On the VPS it
   replaces the old file only after any stale `-wal`/`-shm` beside it is deleted (replaying another
   database's WAL would corrupt it);
-- `.tokens/password` (and `logged-out`), so the VPS never offers `/setup` to a stranger;
+- `.tokens/password` (and `logged-out`), so the VPS never offers `/setup` to a stranger. Not
+  `.tokens/coach.json` beside it (what the coach may say, and to which browsers): choose again on
+  the VPS, or two servers would speak to one person;
 - `withings.env`, `strava.env` and `claude.env`.
 
 Why a snapshot rather than letting the VPS rebuild `garmin.db` with `pnpm ingest --rebuild`?
