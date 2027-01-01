@@ -71,7 +71,9 @@ const slow = (url: string) => {
     moved: () => {
       const moves = waiting
       waiting = []
-      Arr.forEach(moves, (delta) => history.go(delta))
+      for (const delta of moves) {
+        history.go(delta)
+      }
     },
   }
 }
