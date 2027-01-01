@@ -9,8 +9,10 @@ import { CaffeineIntakeJson, ClockSchema, InstantSchema, Mg } from '../caffeine/
 import type { CaffeineIntake } from '../caffeine/intake.ts'
 import type { DayView } from '../day/day.ts'
 import { SettingsJson } from '../features.ts'
+import { CodeSchema } from '../food/code.ts'
 import { HeldJson, HelpingJson, MAX_FOODS, PortionJson } from '../food/food.ts'
 import type { Corrected, Helping } from '../food/food.ts'
+import type { Product } from '../food/product.ts'
 import type { GameView } from '../game/game.ts'
 import { SeasonEditJson } from '../game/season.ts'
 import type { Season } from '../game/season.ts'
@@ -256,6 +258,13 @@ export class WebRpcs extends RpcGroup.make(
   Rpc.make('RepeatMeal', {
     payload: { day: StatusDay, meal: MealJson.fields.kind },
     success: Json<{ readonly day: string; readonly foods: ReadonlyArray<FoodItem> }>(),
+    error: Refused,
+  }),
+  // The product of a bar code, asked of Open Food Facts by its digits alone: nothing is kept; null: they
+  // have none
+  Rpc.make('FindProduct', {
+    payload: { code: CodeSchema },
+    success: Json<Product | null>(),
     error: Refused,
   }),
   // A food of the app's own diary removed (one of Yazio's has no instant for its id)

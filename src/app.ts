@@ -6,6 +6,7 @@ import { Auth } from './auth.ts'
 import { Blood } from './blood/blood.ts'
 import { Caffeine } from './caffeine/caffeine.ts'
 import { Diary } from './food/diary.ts'
+import { Products } from './food/products.ts'
 import { Seasons } from './game/seasons.ts'
 import { GarminApi } from './garmin/api.ts'
 import { GarminCourses } from './garmin/courses.ts'
@@ -106,7 +107,9 @@ export const Services = Seasons.layer.pipe(
       // The theme and the optional features
       Settings.layer,
       // The exercises' animations, fetched from Garmin's catalog once and kept in data/demos
-      DemoMedia.layer
+      DemoMedia.layer,
+      // The products of the bar codes, asked of Open Food Facts
+      Products.layer
     )
   ),
   Layer.provideMerge(Garmin),

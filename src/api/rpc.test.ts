@@ -6,6 +6,7 @@ import {
   Layer,
   Option,
   Path,
+  Result,
   Schema,
   Array as Arr,
   String as Str,
@@ -21,6 +22,7 @@ import { InstantSchema } from '../caffeine/intake.ts'
 import { addDays } from '../days.ts'
 import { FEATURES } from '../features.ts'
 import type { Feature } from '../features.ts'
+import { codeTyped } from '../food/code.ts'
 import { PLAN_PATH } from '../nutrition/plan.ts'
 import { SlugSchema } from '../races/slug.ts'
 import { Settings } from '../settings.ts'
@@ -32,8 +34,13 @@ import { WebRpcs } from './rpcs.ts'
 // process, as the server's own render calls them, and over /rpc, as the browser does.
 const App = testLayer(
   Layer.merge(Services, Settings.layer),
-  // Nothing is asked of the outside but Yazio's tokens, against one password
+  // Nothing is asked of the outside but Yazio's tokens, against one password, and a product by its code
   fakeGarmin(({ url, body }) => {
+    if (url.hostname === 'world.openfoodfacts.org') {
+      return url.pathname === '/api/v3.6/product/2012345678903'
+        ? json({ product: { product_name: 'Yaourt nature' } })
+        : json({ status: 'failure' }, { status: 404 })
+    }
     expect(url.href).toBe('https://yzapi.yazio.com/v15/oauth/token')
     return Str.includes('"yazio-password"')(body)
       ? json({ access_token: 'access', refresh_token: 'refresh', expires_in: 172_800 })
@@ -66,6 +73,10 @@ class Server extends Context.Service<Server, (request: Request) => Promise<Respo
 const HOST = 'health.test'
 
 const decodeInstant = Schema.decodeUnknownEffect(InstantSchema)
+
+// Made-up codes: a product Open Food Facts has, and one it does not
+const YOGHURT = Result.getOrThrow(codeTyped('2012345678903'))
+const NO_PRODUCT = Result.getOrThrow(codeTyped('20123451'))
 
 // The browser's client, its fetch answered by the server's handler
 const overHttp = RpcClient.make(WebRpcs).pipe(
@@ -367,6 +378,17 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         })
     )
 
+    test.effect('finds the product of a code, or none', () =>
+      Effect.gen(function* () {
+        yield* parts(client, ['nutrition'])
+        const found = yield* run(client, (api) =>
+          Effect.all([api.FindProduct({ code: YOGHURT }), api.FindProduct({ code: NO_PRODUCT })])
+        )
+        expect(found).toMatchObject([{ code: YOGHURT, name: 'Yaourt nature', unit: 'g' }, null])
+        yield* parts(client, [])
+      })
+    )
+
     test.effect(
       'saves a blood test, shows it with its levels, deletes it; reads nothing without Claude',
       () =>
@@ -452,6 +474,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
                 })
               ),
               Effect.flip(api.RepeatMeal({ day, meal: 'lunch' })),
+              Effect.flip(api.FindProduct({ code: YOGHURT })),
               Effect.flip(
                 api.ReadBlood({
                   files: [{ media_type: 'application/pdf', bytes: new Uint8Array([37, 80]) }],
@@ -476,7 +499,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
             ])
           )
           expect(Arr.map(refused, (refusal) => refusal.message)).toStrictEqual([
-            ...Arr.replicate('La partie Nutrition est éteinte. Rallume-la dans les Réglages.', 4),
+            ...Arr.replicate('La partie Nutrition est éteinte. Rallume-la dans les Réglages.', 5),
             'La partie Bilans sanguins est éteinte. Rallume-la dans les Réglages.',
             'La partie Bilans sanguins est éteinte. Rallume-la dans les Réglages.',
             'La partie Bilans sanguins est éteinte. Rallume-la dans les Réglages.',

@@ -9,6 +9,7 @@ import { Caffeine } from '../caffeine/caffeine.ts'
 import { FEATURE_LABELS } from '../features.ts'
 import type { Feature } from '../features.ts'
 import { Diary } from '../food/diary.ts'
+import { Products } from '../food/products.ts'
 import { foodQuestion, readHelpings } from '../food/reading.ts'
 import { game } from '../game/game.ts'
 import { Seasons } from '../game/seasons.ts'
@@ -119,6 +120,8 @@ export const Handlers = WebRpcs.toLayer({
   EditFood: ({ day, id, was, portion }) =>
     refusing(inNutrition(Diary.use((diary) => diary.edit({ day, id }, { was, portion })))),
   RepeatMeal: (from) => refusing(inNutrition(Diary.use((diary) => diary.repeat(from)))),
+  FindProduct: ({ code }) =>
+    refusing(inNutrition(Products.use((products) => products.byCode(code)))),
   DeleteFood: (key) => refusing(inNutrition(Diary.use((diary) => diary.remove(key)))),
 
   Strength: ({ variant }) => refusing(Views.strength(variant)),

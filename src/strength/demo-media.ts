@@ -16,7 +16,7 @@ import {
 import { HttpClient, HttpClientRequest } from 'effect/http'
 
 import { writeAtomic } from '../files.ts'
-import { body } from '../http-body.ts'
+import { AGENT, body } from '../http-body.ts'
 
 import { CLIPS, isAnimated } from './demos.ts'
 import type { AnimatedKey } from './demos.ts'
@@ -30,8 +30,6 @@ const DETAIL = 'https://connect.garmin.com/web-data/exercises/fr-FR'
 const MEDIA = 'https://connectvideo.garmin.com'
 const DETAIL_BYTES = 512 * 1024
 const MEDIA_BYTES = 24 * 1024 * 1024
-// A generic client name: no contact details in the requests
-const AGENT = 'Health/1.0'
 
 class DemoError extends Schema.TaggedError<DemoError>()('DemoError', {
   message: Schema.String,
