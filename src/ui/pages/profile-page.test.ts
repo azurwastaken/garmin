@@ -1153,6 +1153,7 @@ describe('À mon sujet', () => {
         assert.deepStrictEqual(shownIn(play), shown)
         // Pressed meanwhile, neither does anything
         yield* play.click(button('Annuler'))
+        yield* play.expect(button('Annuler')).toBeFocused()
         yield* play.click(button(sends))
         yield* TestClock.adjust('1 second')
         yield* play.expect(refused).toHaveCount(1)
@@ -1201,6 +1202,7 @@ describe('À mon sujet', () => {
         yield* play.expect(held).toHaveCount(2)
         const shown = shownIn(play)
         yield* play.click(button('Annuler'))
+        yield* play.expect(button('Annuler')).toBeFocused()
         yield* play.click(button(sends))
         tracker.state.facts = [...facts, HOB]
         yield* TestClock.adjust('1 second')
