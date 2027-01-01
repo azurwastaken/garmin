@@ -1592,6 +1592,11 @@ describe('a rest in the home’s words, and a session kept against it', () => {
       `${ILL} Tu peux reporter «\u00A0Sortie longue\u00A0» et «\u00A0Renfo B\u00A0» quand tu iras mieux, et sauter «\u00A0Footing\u00A0».`,
     ],
     [
+      'one without a free day once it has ended',
+      inCalendar(RUN, LIFT, ...busyBut(3)),
+      `${ILL} Tu peux reporter «\u00A0Sortie longue\u00A0» au jeudi 10 décembre et sauter «\u00A0Renfo B\u00A0». Aucun autre créneau ne convient cette semaine pour le renfo.`,
+    ],
+    [
       'an end past the week',
       ill(addDays(DAY, 8)),
       `${ILL} Tu peux sauter «\u00A0Sortie longue\u00A0» et «\u00A0Footing\u00A0». Aucun autre créneau ne convient cette semaine pour la sortie longue.`,
@@ -1619,7 +1624,8 @@ describe('a rest in the home’s words, and a session kept against it', () => {
     )
     expect(days).toHaveLength(25)
     for (const today of days) {
-      for (const week of [[], busyBut(1), busyBut()]) {
+      // The one free day comes after the illness's end, or it would be none
+      for (const week of [[], busyBut(3), busyBut()]) {
         for (const status of [{}, ill(addDays(DAY, 2)), ill()]) {
           for (const kept of [null, ...Arr.map(today, ({ id }) => id)]) {
             const view = keeping(kept, { ...inCalendar(...today, ...week), ...status })
