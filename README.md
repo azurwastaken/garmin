@@ -197,8 +197,9 @@ how many a day, the quiet hours, and by which way:
 - **In the app**: the message waits on the home page. Nothing leaves.
 - **Notifications on this device**: each browser is asked on its own, under a note that says who
   relays them. The words leave sealed for that browser (Web Push); Apple's, Google's or Mozilla's
-  relay sees when one leaves and from which server, never what it says. On an iPhone, Health must be
-  on the home screen, added from Safari.
+  relay sees when one leaves and from which server, never what it says. It also reads the message's
+  `TTL`, the time it may be kept, which can tell when your quiet hours begin. On an iPhone, Health
+  must be on the home screen, added from Safari.
 - **Your own [ntfy](https://docs.ntfy.sh) server**: the whole address of a topic
   (`https://ntfy.example/my-coach`, with `?auth=…` when it asks for a login). It reads the words,
   and is never told where the app is.
