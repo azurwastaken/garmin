@@ -45,7 +45,7 @@ const dayOf = (view: DayView) => {
     Day: () =>
       Effect.suspend(() =>
         server.down
-          ? Effect.fail(new Refused({ status: 500, message: 'coupé' }))
+          ? Effect.delay(Effect.fail(new Refused({ status: 500, message: 'coupé' })), '1 second')
           : Effect.succeed(server.view)
       ),
   }).pipe(Layer.provideMerge(TestHost.layer()))
@@ -56,13 +56,14 @@ describe('the line of the weather', () => {
   test.effect('names its hours and who gave them, and goes once they are past', () =>
     Effect.gen(function* () {
       const s = yield* HtmlPlay.make(OutingWeather, {})
-      yield* s.expect(line).toHaveText(SAID)
+      // For a reader, a paragraph as any other: no news
+      yield* s.expect(HtmlLocator.role('paragraph')).toHaveText(SAID)
       yield* s
         .expect(HtmlLocator.role('link', { name: 'Open-Meteo' }))
         .toHaveAttribute('href', 'https://open-meteo.com/')
       yield* s.mounted(WatchClock, UNTIL - 1)
       yield* s.expect(line).toHaveText(SAID)
-      yield* s.expect(icon).toExist()
+      yield* s.expect(icon).toHaveAttribute('aria-hidden', 'true')
       yield* s.mounted(WatchClock, UNTIL)
       yield* s.expect(line).toHaveText('')
       yield* s.expect(icon).toBeAbsent()
@@ -79,6 +80,9 @@ describe('the line of the weather', () => {
       yield* TestHost.setVisible(false)
       yield* TestClock.adjust('5 minutes')
       yield* TestHost.setVisible(true)
+      // Not while it is read again
+      yield* s.expect(line).toHaveText(SAID)
+      yield* TestClock.adjust('1 second')
       yield* s.expect(line).toHaveText('')
     }).pipe(over(layer))
   })

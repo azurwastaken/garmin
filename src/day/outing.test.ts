@@ -10,6 +10,7 @@ import type { Situation } from './testing.ts'
 import { dayViewOf } from './view.ts'
 
 const RUN = session('Sortie facile')
+const HARD = session('Seuil', { kind: 'quality' })
 const WALK = session('Marche', { sport: 'walking' })
 const STRENGTH = session('Renfo', { sport: 'strength_training', kind: 'strength' })
 const race = (date: string): ListedRace => ({
@@ -36,6 +37,7 @@ const cases: ReadonlyArray<readonly [string, Partial<Situation>, Outing['kind'] 
   ['a walk left', { planned: [WALK] }, 'walk'],
   ['a hike', { planned: [session('Balade', { sport: 'hiking' })] }, 'walk'],
   ['a walk, then a run', { planned: [WALK, RUN] }, 'walk'],
+  ['a run, then a walk', { planned: [RUN, WALK] }, 'run'],
   ['strength first, a run after', { planned: [STRENGTH, RUN] }, 'run'],
   ['a run tomorrow alone', { planned: [session('Sortie', { day: '2026-12-08' })] }, none],
   ['no session', { planned: [] }, none],
@@ -43,7 +45,7 @@ const cases: ReadonlyArray<readonly [string, Partial<Situation>, Outing['kind'] 
   ['a ride', { planned: [session('Vélo', { sport: 'cycling' })] }, none],
   ['a sport nobody named', { planned: [session('Sortie', { sport: null })] }, none],
   ['a treadmill, by its sport', { planned: [session('30', { sport: 'treadmill_running' })] }, none],
-  ['a run on a treadmill, by its name', { planned: [session('Tapis 30 min')] }, none],
+  ['a treadmill by its name, a walk after', { planned: [session('Tapis 30 min'), WALK] }, 'walk'],
   ['a run indoors, by its name', { planned: [session('Footing en salle')] }, none],
   ['a run inside, by its name', { planned: [session('Footing en INTÉRIEUR')] }, none],
   ['a run inside, its accent left out', { planned: [session('Footing interieur')] }, none],
@@ -53,8 +55,8 @@ const cases: ReadonlyArray<readonly [string, Partial<Situation>, Outing['kind'] 
   ['ill', { statuses: [{ from: DAY, kind: 'ill', note: 'Rhume' }] }, none],
   ['hurt', { statuses: [{ from: DAY, kind: 'injured', note: 'Entorse' }] }, none],
   ['a red morning', { readings: readings({ hrv: 20, resting_hr: 70 }) }, none],
-  ['an orange one, the run kept easy', { readings: readings({ hrv: 33 }) }, 'run'],
-  ['a pain that stops running', { pains: [pain(7)] }, none],
+  ['an orange one, the run kept easy', { planned: [HARD], readings: readings({ hrv: 33 }) }, 'run'],
+  ['a pain that stops the run, a walk after', { planned: [RUN, WALK], pains: [pain(7)] }, 'walk'],
   ['away', away('travel'), none],
   ['on holiday', away('holiday'), none],
   ['the day of a race', { races: [race(DAY)] }, none],

@@ -1717,6 +1717,13 @@ layer(Project.layer)((test) => {
       })
     )
 
+    test.effect('takes no room for the weather while it says nothing', () =>
+      Effect.gen(function* () {
+        const { at } = yield* sheet
+        expect(at(undefined, '.weather:empty', 'display')).toBe('none')
+      })
+    )
+
     test.effect.each(SHEETS)('writes no text under 13px on a phone, with $theme', ({ theme }) =>
       Effect.gen(function* () {
         const { css, shared } = yield* Project

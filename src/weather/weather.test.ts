@@ -31,6 +31,7 @@ const LAST = ['3 prochaines heures', '4 °C', 'Pluie 3 %', 'Vent 16 km/h', 'Air 
 
 interface Answer {
   readonly status: number
+  // Null: one that never comes to its end
   readonly body: unknown
   // On its way until then; left out: there at once
   readonly after?: Duration.Input
@@ -63,7 +64,10 @@ const world = Effect.gen(function* () {
         yield* Queue.offer(calls, request.url)
         const { status, body, after } = told.answer(request.url)
         yield* Effect.sleep(after ?? '0 millis')
-        return HttpClientResponse.fromWeb(request, Response.json(body, { status }))
+        return HttpClientResponse.fromWeb(
+          request,
+          body === null ? new Response(new ReadableStream()) : Response.json(body, { status })
+        )
       }).pipe(Effect.orDie)
     )
   )
@@ -86,10 +90,11 @@ const world = Effect.gen(function* () {
     yield* Queue.take(calls)
     return reader
   })
-  return { asked, said, told, started, reading, file: `${dir}/weather.json`, fs }
+  return { asked, said, told, started, reading, dir, file: `${dir}/weather.json`, fs }
 })
 
 const set = (place: typeof BERLIN | null) => Weather.use((weather) => weather.setPlace(place))
+const kept = Weather.use((weather) => weather.place)
 
 describe('the weather asked of Open-Meteo', () => {
   test.effect('sends the rounded place, the fields and a generic name, nothing else', () =>
@@ -133,19 +138,22 @@ describe('the weather asked of Open-Meteo', () => {
         yield* TestClock.adjust('179 minutes')
         // The same answer, over the three hours that follow now
         assert.deepStrictEqual(yield* read, LAST)
-        assert.strictEqual(asked.length, 4)
         yield* TestClock.adjust('2 minutes')
+        // Too old by now: asked again by who reads the day, not by a timer, nor with the place
+        assert.deepStrictEqual(yield* kept, BERLIN)
+        assert.strictEqual(asked.length, 4)
         yield* read
         assert.strictEqual(asked.length, 6)
       }).pipe(over(started))
     }).pipe(over(NodeServices.layer))
   )
 
-  for (const [fails, left] of [
-    ['air-quality', Arr.take(WHOLE, 4)],
-    ['forecast', ['3 prochaines heures', 'Air bon']],
+  for (const [what, fails, left] of [
+    ['the air fails', 'air-quality', Arr.take(WHOLE, 4)],
+    ['the forecast fails', 'forecast', ['3 prochaines heures', 'Air bon']],
+    ['both fail', '', null],
   ] as const) {
-    test.effect(`says what it has when ${fails} fails, and asks again in five minutes`, () =>
+    test.effect(`says what it has when ${what}, and asks again in five minutes`, () =>
       Effect.gen(function* () {
         const { asked, said, told, started } = yield* world
         yield* Effect.gen(function* () {
@@ -161,15 +169,16 @@ describe('the weather asked of Open-Meteo', () => {
         }).pipe(over(started))
         assert.match(
           Arr.join(said, '\n'),
-          new RegExp(`no weather from https://\\S+/${fails}:`, 'u')
+          new RegExp(`no weather from https://\\S+${fails}: .*503`, 'u')
         )
-        assert.notMatch(Arr.join(said, '\n'), /52[.,]5|latitude/u)
+        assert.notMatch(Arr.join(said, '\n'), /52[.,]5|13[.,]4|latitude|longitude/u)
       }).pipe(over(NodeServices.layer))
     )
   }
 
   for (const [what, answer] of [
-    ['too slow', { status: 200, body: forecast, after: '1 minute' }],
+    // In its head, then in its body: a second for the two
+    ['too slow', { status: 200, body: null, after: '600 millis' }],
     ['not in its shape', { status: 200, body: { hourly: 'soon' } }],
   ] as const) {
     test.effect(`leaves out an answer ${what} alone, a second waited at most`, () =>
@@ -190,12 +199,13 @@ describe('the weather asked of Open-Meteo', () => {
 describe('the place on the server', () => {
   test.effect('is found again by a server that starts again, then forgotten whole', () =>
     Effect.gen(function* () {
-      const { asked, file, fs, reading, started, told } = yield* world
-      const place = Weather.use((weather) => weather.place)
+      const { asked, dir, file, fs, reading, started, told } = yield* world
       yield* set(BERLIN).pipe(over(started))
       assert.strictEqual(yield* fs.readFileString(file), '{"latitude":52.5,"longitude":13.4}\n')
       yield* Effect.gen(function* () {
-        assert.deepStrictEqual(yield* place, BERLIN)
+        assert.deepStrictEqual(yield* kept, BERLIN)
+        // Nobody has read the day yet
+        assert.deepStrictEqual(asked, [])
         // Turned off while it is asked: what was on its way stays nowhere
         told.answer = slow
         const reader = yield* reading
@@ -213,19 +223,23 @@ describe('the place on the server', () => {
         assert.isNull(yield* read)
       }).pipe(over(started))
       assert.strictEqual(yield* fs.readFileString(file), 'null\n')
-      assert.isNull(yield* place.pipe(over(started)))
+      assert.deepStrictEqual(yield* fs.readDirectory(dir), ['weather.json'])
+      assert.isNull(yield* kept.pipe(over(started)))
     }).pipe(over(NodeServices.layer))
   )
 
   test.effect('is refused when its file does not read, and the day is said without it', () =>
     Effect.gen(function* () {
       const { asked, file, fs, said, started } = yield* world
-      yield* fs.writeFileString(file, '{"latitude":52.52,"longitude":13.41}')
+      const exact = '{"latitude":52.52,"longitude":13.41}'
+      yield* fs.writeFileString(file, exact)
       yield* Effect.gen(function* () {
-        const refused = yield* Effect.flip(Weather.use((weather) => weather.place))
+        const refused = yield* Effect.flip(kept)
         assert.match(refused.message, /weather\.json/u)
         assert.isNull(yield* read)
+        yield* Effect.flip(set(null))
       }).pipe(over(started))
+      assert.strictEqual(yield* fs.readFileString(file), exact)
       assert.deepStrictEqual(asked, [])
       assert.match(Arr.join(said, '\n'), /weather\.json/u)
       assert.notMatch(Arr.join(said, '\n'), /52/u)
@@ -241,7 +255,7 @@ describe('the place on the server', () => {
         const leaving = yield* Effect.forkChild(set(null), { startImmediately: true })
         yield* Fiber.interrupt(leaving)
         assert.isNull(yield* read)
-        assert.isNull(yield* Weather.use((weather) => weather.place))
+        assert.isNull(yield* kept)
         assert.strictEqual(yield* fs.readFileString(file), 'null\n')
       }).pipe(over(started))
     }).pipe(over(NodeServices.layer))
@@ -258,7 +272,10 @@ describe('the place on the server', () => {
       assert.include(yield* textOf('deploy/backup.sh'), '--exclude data/weather.json')
       // Closed there, or unsaid here, the position is refused before anybody is asked
       assert.notInclude(yield* textOf('deploy/Caddyfile'), 'geolocation=()')
-      assert.match(yield* textOf('ios/project.yml'), /NSLocationWhenInUseUsageDescription: \S/u)
+      assert.match(
+        yield* textOf('ios/project.yml'),
+        /^ +NSLocationWhenInUseUsageDescription: Pour afficher la météo de tes sorties, Health envoie ta position approximative à Open-Meteo\.$/mu
+      )
     }).pipe(over(NodeServices.layer))
   )
 })

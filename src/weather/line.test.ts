@@ -18,7 +18,7 @@ const hours = Arr.makeBy(ASKED_HOURS, (hour) => TEN / 1000 + hour * 3600)
 const next = (...three: ReadonlyArray<number | null>) => [999, ...three, 999, 999, 999]
 const FINE = {
   temperature_2m: next(11.4, 15, 18),
-  precipitation_probability: next(5, 20, 10),
+  precipitation_probability: next(5, 19.6, 10),
   wind_speed_10m: next(9.4, 3, 2),
 }
 const skyOf = (fields: Readonly<Record<string, ReadonlyArray<number | null>>>) => ({
@@ -98,10 +98,10 @@ describe('the line of the three hours to come', () => {
     }
   )
 
-  test('says the worst of the pollens', () => {
-    expect(said({ grass_pollen: next(60, 0, 0), birch_pollen: next(0, 600, 0) })?.[5]).toBe(
-      'Pollen très élevé'
-    )
+  test('says the worst of the pollens, each by its own scale', () => {
+    // High alone: the birch, first of the six, and the olive, with the most grains
+    const high = { birch_pollen: next(120, 0, 0), olive_pollen: next(0, 0, 450) }
+    expect(said({ ...high, grass_pollen: next(0, 300, 0) })?.[5]).toBe('Pollen très élevé')
   })
 
   test.for(Rec.keys(FINE))('leaves out %s alone once one of its hours is missing', (field) => {
