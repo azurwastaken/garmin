@@ -48,6 +48,10 @@
   --day-ink: #a92501;
   --day-tint: #ffe7df;
   --day-on: #0b0c0e;
+  /* The home's lantern: its flame, its heart, its rays */
+  --flame: var(--day);
+  --flame-heart: color-mix(in srgb, var(--day) 24%, white);
+  --flame-ray: var(--day-ink);
   --sport: #014bee;
   --sport-ink: #003dcb;
   --sport-tint: #e1ecff;
@@ -246,8 +250,9 @@
 :root .home::before {
   background: linear-gradient(174deg, var(--sky) 72%, var(--accent) 72.1% 72.9%, transparent 73%);
 }
-/* No line where words would cross it: the thread, and the board on a narrow screen, fade */
-:root .home[data-home='thread']::before {
+/* No line where words would cross it: the thread, the lantern's sentence (what stands over it moves
+   it down) and the board on a narrow screen, fade */
+:root .home:is([data-home='thread'], :has(.lantern))::before {
   background: linear-gradient(var(--sky) 50%, transparent);
 }
 @media (max-width: 1023px) {

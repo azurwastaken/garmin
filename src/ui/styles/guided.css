@@ -1,0 +1,121 @@
+/* A guided session: its clock and what it is made of, side by side once both have their width, one under
+   the other before; then its minutes */
+.guided,
+.guided-end,
+.guided-form,
+.guided-clock,
+.guided-side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+}
+.guided {
+  gap: 16px;
+}
+.guided section {
+  margin: 0;
+}
+.guided-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 12px;
+}
+/* Never narrower than its time: two hours of it in the widest figures have the other card under it */
+.guided-clock {
+  flex: 1.35 1 328px;
+  grid-template-columns: 1fr;
+}
+/* It starts from less than its least width, so that the two share the line at 1.35 to 1 */
+.guided-side {
+  flex: 1 1 243px;
+  min-width: min(288px, 100%);
+}
+.guided-end {
+  max-width: 760px;
+}
+/* No session to guide: its words, not a band across the page */
+.guided-gone {
+  max-width: 640px;
+  overflow-wrap: anywhere;
+}
+/* Spaced by the gap. What is no paragraph keeps the space every title has under it */
+:is(.guided-clock, .guided-side, .guided-end) > :is(h2, p, ul) {
+  margin: 0;
+}
+.guided-title {
+  color: var(--ink);
+  font: var(--voice-weight) clamp(28px, 3vw, 36px) / 1.08 var(--voice);
+  letter-spacing: var(--voice-spacing);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.guided-clock > .guided-time {
+  margin-top: 12px;
+  color: var(--ink);
+  font-size: clamp(56px, 8vw, 88px);
+  letter-spacing: -0.04em;
+}
+.guided-clock > .guided-time.small {
+  margin-top: 0;
+  font-size: 28px;
+  text-align: center;
+}
+.guided-clock > .bar {
+  height: 8px;
+}
+.guided-clock > .bar > i {
+  background: var(--place-ink);
+}
+.guided-breath {
+  display: grid;
+  place-items: center;
+  min-height: 180px;
+  text-align: center;
+}
+.guided-breath > * {
+  grid-area: 1 / 1;
+}
+.guided-breath > i {
+  width: 176px;
+  aspect-ratio: 1;
+  border: 1px solid var(--place-ink);
+  border-radius: 50%;
+  outline: 8px solid var(--place-tint);
+  background: var(--place-tint);
+  scale: var(--size);
+}
+.guided-breath > div {
+  position: relative;
+  display: grid;
+  gap: 4px;
+}
+.guided-breath strong {
+  color: var(--ink);
+  font: var(--voice-weight) 32px/1.1 var(--voice);
+}
+.guided-form textarea {
+  min-height: 88px;
+}
+/* A second to the next: the exercise is the movement itself, « Mouvement du cercle » stops it */
+@media (prefers-reduced-motion: no-preference) {
+  .guided-breath > i {
+    transition: scale 1s linear;
+  }
+}
+@media (min-width: 600px) {
+  .guided-end,
+  .guided-form,
+  .guided-clock,
+  .guided-side,
+  .guided-grid {
+    gap: 16px;
+  }
+}
+@media (min-width: 1024px) {
+  .guided,
+  .guided-grid {
+    gap: 24px;
+  }
+}

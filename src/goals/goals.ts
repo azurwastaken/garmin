@@ -41,6 +41,7 @@ import type {
   Goal,
   GoalEdit,
   GoalInput,
+  GoalList,
   Metric,
   MilestoneChange,
   OpenGoal,
@@ -72,11 +73,19 @@ export interface Replaced<A> {
   readonly replaced: A | null
 }
 
+const readsOf = (goals: GoalList, knownOf: (goal: Goal) => Known): ReadonlyArray<Read> =>
+  Arr.map(goals, (goal) => ({ goal, known: knownOf(goal) }))
+
 export class Goals extends Context.Service<
   Goals,
   {
     // Every goal as of today, as created
     readonly views: Effect.Effect<ReadonlyArray<GoalView>, Unreadable | SqlError.SqlError>
+    // The views, and what the app knows of the days they are worked out from, read once
+    readonly viewsAndReads: Effect.Effect<
+      { readonly views: ReadonlyArray<GoalView>; readonly reads: ReadonlyArray<Read> },
+      Unreadable | SqlError.SqlError
+    >
     // The same, with what the app knows of their days alone, whatever parts are on
     readonly reads: Effect.Effect<ReadonlyArray<Read>, Unreadable | SqlError.SqlError>
     readonly create: (input: GoalInput) => Effect.Effect<Goal, Refusal>
@@ -179,9 +188,11 @@ export class Goals extends Context.Service<
 
       return {
         views: Effect.map(seen, ({ goals, knownOf }) => goalViews(goals, knownOf)),
-        reads: Effect.map(seenWith(METRICS), ({ goals, knownOf }) =>
-          Arr.map(goals, (goal) => ({ goal, known: knownOf(goal) }))
-        ),
+        viewsAndReads: Effect.map(seen, ({ goals, knownOf }) => ({
+          views: goalViews(goals, knownOf),
+          reads: readsOf(goals, knownOf),
+        })),
+        reads: Effect.map(seenWith(METRICS), ({ goals, knownOf }) => readsOf(goals, knownOf)),
         create: (input) =>
           Effect.flatMap(Clock.currentTimeMillis, (at) =>
             files.update(FILE, (current) => createdGoal(current, input, at))

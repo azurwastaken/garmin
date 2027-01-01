@@ -20,7 +20,6 @@ import {
   folded,
   heading,
   later,
-  NOON,
   refused,
   text,
 } from './testing-card.ts'
@@ -146,20 +145,19 @@ describe('the days of an action with a dose', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('starts over the entry of an action whose unit changes, its timer with it', () => {
+  test.effect('starts over the entry of an action whose unit changes', () => {
     const { layer, tracker } = cardOf(PLAYING)
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(Page, {})
       yield* play.click(button('Autre durée ou minuteur'))
-      yield* play.click(button('Démarrer le minuteur'))
+      yield* play.type(HtmlLocator.role('textbox', { name: 'Autre durée (min)' }), '12')
       yield* play.click(button('Modifier l’action'))
       yield* play.type(field('Unité'), 'pages')
       yield* play.type(field('Cible'), '20')
       yield* play.click(button('Enregistrer'))
-      yield* TestClock.adjust('12 minutes')
-      // Twelve minutes are not twelve pages
-      yield* play.expect(button('Terminer')).toBeAbsent()
       yield* play.expect(button('Fait (20 pages)')).toExist()
+      // Twelve minutes are not twelve pages
+      yield* play.expect(HtmlLocator.role('textbox')).toBeAbsent()
       assert.deepStrictEqual(
         Arr.map(tracker.called, ([tag]) => tag),
         ['AdaptAction']
@@ -175,59 +173,21 @@ describe('the days of an action with a dose', () => {
     )
     const other = HtmlLocator.role('textbox', { name: 'Autre durée (min)' })
     return Effect.gen(function* () {
-      yield* TestClock.setTime(NOON)
       const play = yield* HtmlPlay.make(Page, {})
       yield* play.click(button('Autre durée ou minuteur'))
-      yield* play.click(button('Démarrer le minuteur'))
+      yield* play.type(other, '50')
       yield* play.click(button('jeudi 24 décembre, à faire'))
       yield* play.click(today)
-      yield* TestClock.adjust('30 seconds')
-      yield* play.click(button('Terminer'))
       yield* play
         .expect(Locator.className('dose-complete'))
         .toHaveText('Fait · 45 minCible atteinte')
-      yield* play.expect(other).toBeFocused()
-      yield* play.type(other, '50')
+      yield* play.expect(other).toHaveValue('50')
       yield* play.click(button('Valider'))
       yield* play
         .expect(Locator.className('dose-complete'))
         .toHaveText('Fait · 50 minCible atteinte')
       yield* play.expect(other).toBeAbsent()
       assert.lengthOf(tracker.called, 2)
-    }).pipe(over(layer))
-  })
-
-  test.effect('shows what the timer measured when today was noted and it is refused', () => {
-    const tracker = goalsTrackerOf([HOLDING])
-    const { layer } = cardOf(HOLDING, {
-      calls: {
-        ...tracker.calls,
-        // The row of days is written, the timer is refused
-        TickAction: (payload) =>
-          payload.amount === 20 ? refused('Refusé.')() : tracker.calls.TickAction(payload),
-      },
-    })
-    return Effect.gen(function* () {
-      yield* TestClock.setTime(NOON)
-      const play = yield* HtmlPlay.make(Page, {})
-      yield* play.click(button('Autre durée ou minuteur'))
-      yield* play.click(button('Démarrer le minuteur'))
-      yield* play.click(button('jeudi 24 décembre, à faire'))
-      yield* play.click(
-        Locator.inside(
-          HtmlLocator.role('group', { name: 'Saisie du 24 décembre' }),
-          button('Fait (45 min)')
-        )
-      )
-      yield* TestClock.adjust('20 minutes')
-      yield* play.click(button('Terminer'))
-      yield* play.expect(alert).toHaveText('Refusé.')
-      const other = HtmlLocator.role('textbox', { name: 'Autre durée (min)' })
-      yield* play.expect(other).toHaveValue('20')
-      yield* play.expect(other).toBeFocused()
-      yield* play
-        .expect(Locator.className('dose-complete'))
-        .toHaveText('Fait · 45 minCible atteinte')
     }).pipe(over(layer))
   })
 
@@ -275,6 +235,7 @@ describe('the days of an action with a dose', () => {
       yield* play.expect(button('Descendre à 40 min')).toExist()
       yield* play.click(button('Court (10 min)'))
       yield* play.expect(advice).toBeAbsent()
+      yield* TestClock.adjust('1 second')
       yield* play.click(button('Annuler'))
       yield* play.expect(button('Descendre à 40 min')).toExist()
     }).pipe(over(layer))
@@ -1054,17 +1015,17 @@ describe('a form in place of the card', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('leaves the timer going under it', () => {
+  test.effect('leaves what was typed under it', () => {
     const { layer } = cardOf(HOLDING)
+    const other = HtmlLocator.role('textbox', { name: 'Autre durée (min)' })
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(Page, {})
       yield* play.click(button('Autre durée ou minuteur'))
-      yield* play.click(button('Démarrer le minuteur'))
+      yield* play.type(other, '50')
       yield* play.click(settings)
-      yield* play.expect(HtmlLocator.role('timer')).toBeAbsent()
-      yield* TestClock.adjust('90 seconds')
+      yield* play.expect(other).toBeAbsent()
       yield* play.click(button('Annuler'))
-      yield* play.expect(HtmlLocator.role('timer')).toHaveText('1:30')
+      yield* play.expect(other).toHaveValue('50')
     }).pipe(over(layer))
   })
 })

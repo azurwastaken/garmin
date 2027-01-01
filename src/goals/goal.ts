@@ -104,8 +104,8 @@ const isAmount = Schema.is(AmountJson)
 
 const SHORT_OVER = 'La version courte doit rester sous la cible.'
 
-// Minutes have one spelling, whoever wrote them: the timer runs for them alone, and two units would
-// start the action again
+// Minutes have one spelling, whoever wrote them: a session is guided for them alone, and two units
+// would start the action again
 const MINUTES = /^(?:min|mins|mn|minutes?)\.?$/iu
 const UnitJson = Text(20).pipe(
   Schema.decodeTo(

@@ -51,6 +51,7 @@ const PATHS = {
   'chevron-left': 'M15 18l-6-6 6-6',
   'chevron-down': 'M6 9l6 6 6-6',
   'arrow-right': 'M5 12h14M12 5l7 7-7 7',
+  'arrow-left': 'M19 12H5M12 19l-7-7 7-7',
   ellipsis:
     'M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0',
   search: 'M21 21l-4.34-4.34M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0',

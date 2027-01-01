@@ -252,6 +252,7 @@ export const dayInput = (situation: Situation): DayInput => {
     caffeine: situation.caffeine ?? null,
     things: situation.things ?? null,
     goals: situation.goals ?? null,
+    lantern: null,
     races: situation.races ?? null,
   }
 }

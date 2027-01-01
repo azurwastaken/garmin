@@ -367,7 +367,7 @@ export const streakOf = (states: ReadonlyArray<DayState>): number => {
 }
 
 // The days shown: two weeks, the shape a habit takes
-const SHOWN_DAYS = 14
+export const SHOWN_DAYS = 14
 
 // since: the first day of the present run, its dose alone changed after it; streak: over every day of
 // it; `days`: its last SHOWN_DAYS; now: what the data say today; week_volume: over the last 7 of its
@@ -680,12 +680,16 @@ export interface Judged {
 // What is read of a goal's days alone
 export type Read = Pick<Judged, 'goal' | 'known'>
 
+// A goal closed is read as of its last day
+export const knownUntil = ({ state }: Goal, known: Known): Known =>
+  state.kind === 'open' ? known : { ...known, today: state.on }
+
 export const judgedOf = (goal: Goal, known: Known): Judged | null => {
   const { method, state } = goal
   if (method === null) {
     return null
   }
-  const asOf = state.kind === 'open' ? known : { ...known, today: state.on }
+  const asOf = knownUntil(goal, known)
   const adherence = adherenceOf(method, goal.ticks, asOf)
   const resultAfter = goal.result_after_days ?? RESULT_AFTER
   return {

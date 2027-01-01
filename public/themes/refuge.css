@@ -116,6 +116,10 @@
   --hill: #d9b47c;
   /* Over the golden lake where a phone veils it */
   --honey: #ffbe70;
+  /* The home's lantern: its flame, its heart, its rays */
+  --flame: var(--honey);
+  --flame-heart: var(--accent);
+  --flame-ray: var(--accent);
   --horizon: linear-gradient(var(--dusk), var(--hill) 62%, var(--page));
   --lake-wide: url('/themes/refuge/dawn-wide.webp');
   --lake-square: url('/themes/refuge/dawn-square.webp');
@@ -1159,6 +1163,12 @@
   }
   :root .day-board > .thread {
     grid-area: 3 / 2 / span 3;
+  }
+  /* A row lower, under the lantern */
+  :root .home:has(> .lantern) .day-board::before,
+  :root .home:has(> .lantern) .dial,
+  :root .home:has(> .lantern) .day-board > .thread {
+    grid-row-start: 4;
   }
 }
 @media (min-width: 1024px) {

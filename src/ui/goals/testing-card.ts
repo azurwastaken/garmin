@@ -37,6 +37,7 @@ export const CardPage = Html.component({
         GoalCard(h, {
           props: {
             goal,
+            at: view.at,
             today: view.today,
             metrics: view.metrics,
             assistant: view.assistant,

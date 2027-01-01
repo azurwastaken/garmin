@@ -16,6 +16,7 @@ import type { Feature } from '../features.ts'
 import { Diary } from '../food/diary.ts'
 import { mealAt } from '../food/food.ts'
 import { longDay, shortDate, spanWords, withYear } from '../format.ts'
+import { lantern } from '../game/lantern.ts'
 import { Seasons } from '../game/seasons.ts'
 import { explain, GarminLogin } from '../garmin/login.ts'
 import { GarminSync } from '../garmin/sync.ts'
@@ -153,7 +154,8 @@ const left = (feature: Feature, error: unknown) =>
 // a part of the app that is off is not read
 export const day = Effect.gen(function* () {
   const at = yield* Clock.currentTimeMillis
-  const today = parisWall(at).day
+  const wall = parisWall(at)
+  const today = wall.day
   const { features } = yield* Settings.use((settings) => settings.get)
   const on = (feature: Feature) => Arr.contains(features, feature)
   // A part that is off is not read; one that fails (a broken plan or file) is left out, so the
@@ -166,6 +168,10 @@ export const day = Effect.gen(function* () {
   const { plan } = sleep.insights
   const board = yield* stats.dashboard({ sleepPlan: plan, strength: on('strength') })
   const withings = yield* withingsStatus
+  const goals = yield* when(
+    'goals',
+    Goals.use((service) => service.viewsAndReads)
+  )
   const view = dayViewOf({
     at,
     today_on: on('today'),
@@ -198,10 +204,15 @@ export const day = Effect.gen(function* () {
       'memory',
       Memory.use((memory) => memory.list)
     ),
-    goals: yield* when(
-      'goals',
-      Goals.use((goals) => goals.views)
-    ),
+    goals: goals?.views ?? null,
+    // Goals that do not read: no lantern, rather than one that forgets them
+    lantern:
+      on('goals') && goals === null
+        ? null
+        : yield* when(
+            'game',
+            lantern({ wall, goals: goals?.reads ?? null, meals: on('nutrition') })
+          ),
     races: yield* when(
       'races',
       Races.use((races) => races.list)
@@ -426,12 +437,13 @@ export const races = Effect.gen(function* () {
 })
 export type RacesView = Effect.Success<typeof races>
 
-// The /objectifs page and the home page's actions: each goal as of today, today, the metrics a plan
-// may use (those of the parts on), whether the levels are on, the season under way, and whether Claude
-// can propose plans (the server's sign-in)
+// The /objectifs page and the home page's actions: each goal as of today, now (epoch ms), today, the
+// metrics a plan may use (those of the parts on), whether the levels are on, the season under way, and
+// whether Claude can propose plans (the server's sign-in)
 export const goals = Effect.gen(function* () {
   const { features } = yield* Settings.use((settings) => settings.get)
   return {
+    at: yield* Clock.currentTimeMillis,
     today: yield* parisToday,
     goals: yield* Goals.use((service) => service.views),
     metrics: metricsOf(features),

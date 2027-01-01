@@ -19,6 +19,7 @@ import type { GameView } from '../game/game.ts'
 import { App } from './app.ts'
 import { dashboardOf, WEIGHT } from './day/testing.ts'
 import { ENDURANCE, VIEW } from './game/testing.ts'
+import { goalsTrackerOf } from './goals/testing.ts'
 import { AT, THINGS } from './memory/testing.ts'
 import { AppRoute } from './routes.ts'
 import { apiOf } from './testing.ts'
@@ -287,30 +288,35 @@ describe('App', () => {
     )
   })
 
-  test.effect('asks for a page once, as the pointer reaches its tab', () => {
+  test.effect.each([
+    { url: '/memoire', name: 'Mémoire' },
+    { url: '/objectifs/seance', name: 'Respirer' },
+  ])('asks for a page once, as the pointer reaches its link: $name', ({ url, name }) => {
     let asked = 0
+    const counted = <A, E>(answer: Effect.Effect<A, E>) =>
+      Effect.suspend(() => {
+        asked += 1
+        return answer
+      })
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
       const router = yield* Router.Router
       yield* play.expect(title('Réglages')).toExist()
       assert.strictEqual(asked, 0)
-      yield* router.intent('/memoire')
+      yield* router.intent(url)
       yield* play.expect(title('Réglages')).toExist()
       assert.strictEqual(asked, 1)
-      yield* router.navigate('/memoire')
-      yield* play.expect(title('Mémoire')).toExist()
+      yield* router.navigate(url)
+      yield* play.expect(title(name)).toExist()
       assert.strictEqual(asked, 1)
     }).pipe(
       over(
         appAt(
           '/settings',
-          { theme: 'classic', features: ['memory'] },
+          { theme: 'classic', features: ['goals', 'memory'] },
           {
-            Memory: () =>
-              Effect.sync(() => {
-                asked += 1
-                return { at: AT, things: THINGS }
-              }),
+            Goals: () => counted(goalsTrackerOf([]).calls.Goals()),
+            Memory: () => counted(Effect.succeed({ at: AT, things: THINGS })),
           }
         )
       )
@@ -413,22 +419,23 @@ describe('App', () => {
 
   // A page of the place stands for them, which their own address would not tell
   test.effect.each([
-    { url: '/progression/saison', shows: 'Créer une saison' },
-    { url: '/progression/bilan', shows: 'Bilan introuvable' },
-  ])('lights « Progression » over the pages under it: $url', ({ url, shows }) =>
+    { url: '/progression/saison', shows: 'Créer une saison', name: 'Progression' },
+    { url: '/progression/bilan', shows: 'Bilan introuvable', name: 'Progression' },
+    { url: '/objectifs/seance', shows: 'Séance guidée', name: 'Objectifs' },
+  ])('lights « $name » over the pages under it: $url', ({ url, shows, name }) =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
       yield* play.expect(title(shows)).toExist()
       const lit = Locator.and(
-        HtmlLocator.role('link', { name: 'Progression' }),
+        HtmlLocator.role('link', { name }),
         Locator.attr('aria-current', 'true')
       )
       yield* play
         .expect(Locator.inside(HtmlLocator.role('navigation', { name: 'Cap' }), lit))
-        .toHaveAttribute('href', '/progression')
+        .toHaveAttribute('href', `/${Str.toLowerCase(name)}`)
       yield* play
         .expect(Locator.inside(Locator.className('place-pages'), lit))
-        .toHaveAttribute('href', '/progression')
+        .toHaveAttribute('href', `/${Str.toLowerCase(name)}`)
       yield* play.expect(placeIn('ahead')).toHaveAttribute('aria-current', 'true')
       yield* play.expect(Locator.attr('aria-current', 'page')).toBeAbsent()
     }).pipe(over(appAt(url, { theme: 'refuge', features: ['goals', 'game'] })))
@@ -441,6 +448,13 @@ describe('App', () => {
         const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
         yield* play.expect(title('Page introuvable')).toExist()
       }).pipe(over(appAt(url, { theme: 'refuge', features: ['goals'] })))
+  )
+
+  test.effect('has no guided session while « Objectifs » is off', () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      yield* play.expect(title('Page introuvable')).toExist()
+    }).pipe(over(appAt('/objectifs/seance', { theme: 'refuge', features: ['game'] })))
   )
 
   test.effect('lights the place of a page under its pages, with no switch over it', () =>

@@ -1078,7 +1078,18 @@ describe('a goal’s action with a dose, today', () => {
         title: 'Étudier',
         detail: 'Finance quantitative · Après le café',
         state,
-        tick: { of: 'action', goal: ID, action: ID, dose: { asked: DOSE, ease: null, ...dose } },
+        tick: {
+          of: 'action',
+          goal: ID,
+          action: ID,
+          dose: {
+            asked: DOSE,
+            since: '2026-11-02',
+            ease: null,
+            at: dayInput({ clock: '12:00' }).at,
+            ...dose,
+          },
+        },
       },
     })
   })
@@ -1193,7 +1204,7 @@ describe('the evening’s last words', () => {
     expect(said(view.brief)).toStrictEqual(['Bonsoir.', 'Demain, séance de qualité, 45 min.'])
   })
 
-  test('say a streak of five days and more, never at night nor beside an illness', () => {
+  test('say a streak of five days and more, never at night, beside an illness nor over the lantern', () => {
     const kept = reading(6)
     expect(said(dayViewOf(dayInput({ clock: '15:00', goals: [kept] })).brief)).toContain(
       'Lire dix pages, six jours de suite.'
@@ -1225,6 +1236,10 @@ describe('the evening’s last words', () => {
         ' '
       )
     ).not.toContain('de suite')
+    // The lantern under these words says the days in a row
+    const lantern = { days: 6, stage: 3, sentence: 'Six jours tenus de suite.' } as const
+    const lit = dayViewOf({ ...dayInput({ clock: '15:00', goals: [kept] }), lantern })
+    expect(Arr.join(said(lit.brief), ' ')).not.toContain('de suite')
   })
 
   test('say a thing to remember in its words, or without them when they are long', () => {

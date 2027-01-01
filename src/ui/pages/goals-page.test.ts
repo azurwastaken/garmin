@@ -10,9 +10,13 @@ import { Refused } from '../../api/rpcs.ts'
 import type { GoalsView } from '../../api/views.ts'
 import type { Instant } from '../../caffeine/intake.ts'
 import type { Goal } from '../../goals/goal.ts'
+import { DOSE } from '../../goals/testing.ts'
+import { sessionKey } from '../goals/guided.ts'
 import {
   GOAL,
   goalsTrackerOf,
+  overOn,
+  PIANO,
   PLAY,
   PLAYING,
   READ,
@@ -24,6 +28,7 @@ import {
   WALKING,
 } from '../goals/testing.ts'
 import { AppRoute } from '../routes.ts'
+import { deviceOf } from '../strength/testing.ts'
 import { apiOf } from '../testing.ts'
 
 import { GoalsPage } from './goals-page.ts'
@@ -95,6 +100,43 @@ describe('GoalsPage', () => {
     }).pipe(over(layer))
   })
 
+  for (const { name, goals } of [
+    { name: 'its goals', goals: [WALKING] },
+    { name: 'no goal', goals: [] },
+  ]) {
+    test.effect(`opens the breathing from its head, with ${name}`, () => {
+      const { layer } = page(goals)
+      return Effect.gen(function* () {
+        const play = yield* pageOf()
+        yield* play
+          .expect(
+            Locator.inside(
+              Locator.className('page-head'),
+              HtmlLocator.role('link', { name: 'Respirer' })
+            )
+          )
+          .toHaveAttribute('href', '/objectifs/seance')
+      }).pipe(over(layer))
+    })
+  }
+
+  test.effect('says the session left in this browser until its action begins again', () => {
+    const { layer, tracker } = page([PLAYING])
+    const kept = deviceOf({ store: { [sessionKey(PLAY)]: overOn('2026-12-23') } }).layer
+    const left = HtmlLocator.role('link', { name: 'Noter la séance' })
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse(`${TODAY}T07:00:00.000Z`))
+      const play = yield* pageOf()
+      yield* play.expect(left).toExist()
+      // Its cue changed from another window: the days before are no longer this action's
+      const to = { text: 'Jouer', cue: 'après le déjeuner', per_week: 5, check: null, dose: DOSE }
+      yield* tracker.calls.AdaptAction({ id: PIANO, action: PLAY, to })
+      yield* TestClock.adjust('5 minutes')
+      yield* play.expect(text('Après le déjeuner')).toExist()
+      yield* play.expect(left).toBeAbsent()
+    }).pipe(over(Layer.merge(layer, kept)))
+  })
+
   test.effect('counts what is left of the week as the days are noted', () => {
     const { layer } = page([
       { ...PLAYING, ticks: [...PLAYING.ticks, { action: PLAY, day: '2026-12-23', amount: 45 }] },
@@ -104,6 +146,32 @@ describe('GoalsPage', () => {
       yield* play.expect(lead).toHaveText('Encore deux séances pour tenir ta semaine.')
       yield* play.click(button('Fait (45 min)'))
       yield* play.expect(lead).toHaveText('Encore une séance pour tenir ta semaine.')
+    }).pipe(over(layer))
+  })
+
+  test.effect('takes back what was noted here once it is read so, not read before', () => {
+    let isCut = false
+    const { calls } = goalsTrackerOf([PLAYING])
+    const { layer } = page(
+      [],
+      {},
+      {
+        ...calls,
+        Goals: () =>
+          isCut ? Effect.fail(new Refused({ status: 500, message: 'Coupé.' })) : calls.Goals(),
+      }
+    )
+    return Effect.gen(function* () {
+      const play = yield* pageOf()
+      isCut = true
+      yield* play.click(button('Fait (45 min)'))
+      yield* play.expect(button('Annuler')).toExist()
+      // Taken back from elsewhere: the next reading is the same as the last one
+      yield* calls.TickAction({ id: PIANO, action: PLAY, day: TODAY, done: false })
+      isCut = false
+      yield* TestClock.adjust('5 minutes')
+      yield* play.expect(button('Fait (45 min)')).toExist()
+      yield* play.expect(button('Annuler')).toBeAbsent()
     }).pipe(over(layer))
   })
 

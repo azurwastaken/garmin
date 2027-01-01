@@ -1,5 +1,6 @@
 import { describe, expect, layer } from '@effect/vitest'
 import {
+  Clock,
   Context,
   Effect,
   FileSystem,
@@ -101,6 +102,16 @@ const run = <A, E, R>(client: EitherClient, use: (client: Client) => Effect.Effe
 // Only these optional parts on
 const parts = (client: EitherClient, features: ReadonlyArray<Feature>) =>
   run(client, (api) => api.SaveSettings({ theme: 'classic', features }))
+
+// A file of data/ that does not read, gone with the scope
+const brokenFile = (file: string) =>
+  Effect.acquireRelease(put(file, '{ not json'), () =>
+    Effect.andThen(dataDir, (dir) =>
+      Effect.flatMap(Effect.all([FileSystem.FileSystem, Path.Path]), ([fs, path]) =>
+        Effect.orDie(fs.remove(path.join(dir, file)))
+      )
+    )
+  )
 
 // The real clock: what is logged is logged now, and shown today
 layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })((test) => {
@@ -302,6 +313,73 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         })
     )
 
+    test.effect('lights the lantern of the home from the parts that are on', () =>
+      Effect.gen(function* () {
+        const lantern = Effect.map(
+          run(client, (api) => api.Day()),
+          (day) => day.lantern
+        )
+        const under = (features: ReadonlyArray<Feature>) =>
+          Effect.andThen(parts(client, features), lantern)
+        expect(yield* under(['goals', 'nutrition'])).toBeNull()
+        expect(yield* under(['game'])).toBeNull()
+        expect(yield* under(['game', 'goals'])).not.toBeNull()
+        const waiting = { days: 0, stage: 0, sentence: 'Ta lanterne attend son premier jour.' }
+        expect(yield* under(['game', 'nutrition'])).toStrictEqual(waiting)
+
+        const meal = yield* run(client, (api) => api.LogMeal({ kind: 'dinner', note: 'pâtes' }))
+        expect(yield* lantern).toMatchObject({ days: 1, stage: 1 })
+        // The nutrition off, its meals feed nothing
+        expect(yield* under(['game', 'goals'])).toMatchObject({ days: 0 })
+        // Goals that do not read: no lantern, rather than one that forgets them
+        yield* brokenFile('goals.json')
+        expect(yield* under(['game', 'goals', 'nutrition'])).toBeNull()
+        yield* run(client, (api) => api.DeleteMeal({ time: meal.time }))
+        yield* parts(client, [])
+      }).pipe(Effect.scoped)
+    )
+
+    test.effect('feeds the lantern with a food, a day spent ill and a goal’s action', () =>
+      Effect.gen(function* () {
+        yield* parts(client, ['today', 'game', 'goals', 'nutrition'])
+        const shown = run(client, (api) => api.Day())
+        const { today } = yield* shown
+        const [before, yesterday] = [addDays(today, -2), addDays(today, -1)]
+        const banana = {
+          name: 'Banane',
+          nutrients: { kcal: 89, carb_g: 23, protein_g: 1, fat_g: 0 },
+          quantity: { amount: 120, per: 100, unit: 'g' as const },
+        }
+        const [food, goal, tick] = yield* run(client, (api) =>
+          Effect.gen(function* () {
+            const logged = yield* api.LogFood({ day: before, meal: 'lunch', foods: [banana] })
+            yield* api.SetStatus({ from: yesterday, to: yesterday, kind: 'ill', note: 'un rhume' })
+            const none = { why: null, by: null, measure: null }
+            const { id } = yield* api.CreateGoal({ title: 'Cuisiner', ...none })
+            const soup = { text: 'Une soupe', cue: 'le soir', per_week: 7, check: null }
+            const plan = { name: 'Le soir', why: null, actions: [soup] }
+            const { method } = yield* api.StartMethod({ id, plan })
+            const action = yield* Effect.fromNullishOr(method?.actions[0]?.id)
+            const done = { id, action, day: today }
+            yield* api.TickAction({ ...done, done: true })
+            return [logged.foods[0]?.id, id, done] as const
+          })
+        )
+        const { goals, lantern } = yield* shown
+        expect(Arr.map(goals, ({ id }) => id)).toContain(goal)
+        expect(lantern).toMatchObject({ days: 2, stage: 1 })
+        const id = yield* decodeInstant(food)
+        yield* run(client, (api) =>
+          Effect.all([
+            api.DeleteFood({ day: before, id }),
+            api.DeleteStatus({ from: yesterday, kind: 'ill' }),
+            api.TickAction({ ...tick, done: false }),
+          ])
+        )
+        yield* parts(client, [])
+      })
+    )
+
     test.effect(
       'saves a blood test, shows it with its levels, deletes it; reads nothing without Claude',
       () =>
@@ -428,6 +506,14 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
       })
     )
 
+    test.effect('says when the goals were read', () =>
+      Effect.gen(function* () {
+        const before = yield* Clock.currentTimeMillis
+        const { at } = yield* run(client, (api) => api.Goals())
+        expect(at).toBeGreaterThanOrEqual(before)
+      })
+    )
+
     test.effect('names a season on the goals’ page while it runs, and tells it once over', () =>
       Effect.gen(function* () {
         yield* parts(client, ['goals', 'game'])
@@ -505,13 +591,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
     test.effect('leaves a part whose file is broken out of the day, the rest kept', () =>
       Effect.gen(function* () {
         yield* parts(client, ['today', 'nutrition'])
-        yield* Effect.acquireRelease(put(PLAN_PATH, '{ not json'), () =>
-          Effect.andThen(dataDir, (dir) =>
-            Effect.flatMap(Effect.all([FileSystem.FileSystem, Path.Path]), ([fs, path]) =>
-              Effect.orDie(fs.remove(path.join(dir, PLAN_PATH)))
-            )
-          )
-        )
+        yield* brokenFile(PLAN_PATH)
         const day = yield* run(client, (api) => api.Day())
         expect(day.energy).toBeNull()
         expect(day.garmin.connected).toBe(false)

@@ -63,6 +63,10 @@
   --day-ink: #f5c898;
   --day-tint: #1d150c;
   --day-on: #05080a;
+  /* The home's lantern: its flame, its heart, its rays */
+  --flame: var(--day-ink);
+  --flame-heart: var(--accent);
+  --flame-ray: var(--accent);
   --sport: #4caad7;
   --sport-ink: #b0dff9;
   --sport-tint: #0a1a20;

@@ -50,6 +50,7 @@
   align-items: center;
   gap: 8px;
   width: fit-content;
+  min-width: 44px;
   min-height: 44px;
   padding: 0;
   border: 0;

@@ -1163,6 +1163,21 @@ layer(Project.layer)((test) => {
     )
 
     test.effect(
+      'gives the page no tap while an action’s row may get the second of a double one',
+      () =>
+        Effect.map(Project, ({ shared }) => {
+          // Its question gone, « Court » of the next action is where « Valider » was (goals/dose-entry.ts)
+          expect(
+            pipe(
+              declarations(shared),
+              Arr.filter((d) => Str.includes(d.within.at(-1) ?? '', '[data-settling]')),
+              Arr.map((d) => [Arr.join(d.within, ' › '), d.property, d.value])
+            )
+          ).toStrictEqual([['main:has(.dose-today[data-settling])', 'pointer-events', 'none']])
+        })
+    )
+
+    test.effect(
       'draws the switch, the tick, the bars and the current page in a contrast theme',
       () =>
         Effect.gen(function* () {
@@ -1185,6 +1200,54 @@ layer(Project.layer)((test) => {
             ).toBe(true)
           }
         })
+    )
+
+    test.effect('draws the line of Track’s sky, and never through the lantern’s sentence', () =>
+      Effect.map(Project, ({ css }) => {
+        expect(
+          pipe(
+            declarations(css.track),
+            Arr.filter((d) => /\.home.*::before$/u.test(d.within.at(-1) ?? '')),
+            Arr.map((d) => [Arr.join(d.within, ' › '), Str.includes(d.value, 'var(--accent)')])
+          )
+        ).toStrictEqual([
+          [':root .home::before', true],
+          // At every width: what stands over the lantern lowers it as far as the line
+          [":root .home:is([data-home='thread'], :has(.lantern))::before", false],
+          ["@media (max-width: 1023px) › :root .home[data-home='board']::before", false],
+        ])
+      })
+    )
+
+    test.effect('lowers the whole day under the lantern, on the rows of Refuge’s tablet', () =>
+      Effect.map(Project, ({ css }) => {
+        const lit = ':root .home:has(> .lantern) '
+        const rows = pipe(
+          declarations(css.refuge),
+          Arr.filter(
+            (d) =>
+              d.within[0] === '@media (min-width: 760px) and (max-width: 1139px)' &&
+              /^grid-(?:area|row-start)$/u.test(d.property)
+          ),
+          Arr.flatMap((d) =>
+            Arr.map(selectorsOf(d.within.at(-1) ?? ''), (part) => ({
+              part,
+              row: Number.parseInt(d.value, 10),
+            }))
+          )
+        )
+        const [under, alone] = [
+          Arr.filter(rows, ({ part }) => Str.startsWith(part, lit)),
+          Arr.filter(rows, ({ part }) => !Str.startsWith(part, lit)),
+        ]
+        expect(alone).not.toHaveLength(0)
+        expect(under).toStrictEqual(
+          Arr.map(alone, ({ part, row }) => ({
+            part: Str.replace(part, ':root ', lit),
+            row: row + 1,
+          }))
+        )
+      })
     )
 
     test.effect('finds the pages’ classes and properties', () =>

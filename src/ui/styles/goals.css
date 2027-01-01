@@ -1,5 +1,25 @@
 /* --- /objectifs: a goal's story, the list beside it from 1024px, a new goal as a conversation --- */
 
+/* « Respirer », with the page's title: under its sentence on a phone, else at its right */
+.goals-head {
+  display: grid;
+  gap: 4px;
+}
+.goals-head > a.game-link {
+  color: var(--ink);
+}
+.goals-head > a > .icon {
+  color: var(--place-ink);
+}
+@media (min-width: 600px) {
+  .goals-head {
+    grid-template-columns: minmax(0, 360px) max-content;
+    justify-content: start;
+    align-items: center;
+    gap: 8px 20px;
+  }
+}
+
 /* List and detail: one column on a phone, every story shown; from 1024px the list, the one chosen
    beside it, the closed ones under the list */
 .goal-list {

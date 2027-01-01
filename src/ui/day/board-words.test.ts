@@ -100,7 +100,9 @@ describe('the tiles’ words', () => {
           asked: { unit: 'min', target: 45, short: 10, step: 5 },
           amount: 45,
           state: 'kept',
+          since: '2026-11-16',
           ease: null,
+          at: 0,
         },
       },
     })

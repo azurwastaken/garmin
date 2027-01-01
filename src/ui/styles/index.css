@@ -11,6 +11,7 @@
 @import './home-thread.css';
 @import './home-board.css';
 @import './home-lake.css';
+@import './lantern.css';
 @import './say.css';
 @import './week.css';
 @import './sport.css';
@@ -27,6 +28,7 @@
 @import './goals.css';
 @import './dose.css';
 @import './coach.css';
+@import './guided.css';
 @import './game.css';
 @import './season.css';
 @import './projections.css';

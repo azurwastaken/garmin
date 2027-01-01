@@ -2,7 +2,7 @@ import { Array as Arr, DateTime, Option, Order, String as Str, pipe } from 'effe
 
 import { SHORT_NIGHT_H } from '../caffeine/kinetics.ts'
 import type { CaffeineToday } from '../caffeine/kinetics.ts'
-import { addDays, daysBetween, minuteOf, parisInstant, parisWall } from '../days.ts'
+import { addDays, daysBetween, minuteOf, nightBefore, parisInstant, parisWall } from '../days.ts'
 import { clock, hours, longDay, sessionName } from '../format.ts'
 import { isDone, isHeld } from '../goals/adherence.ts'
 import { amountWords } from '../goals/goal.ts'
@@ -58,6 +58,7 @@ export interface DayInput {
   readonly caffeine: CaffeineToday | null
   readonly things: Things | null
   readonly goals: ReadonlyArray<GoalView> | null
+  readonly lantern: DayView['lantern']
   readonly races: ReadonlyArray<ListedRace> | null
 }
 
@@ -208,13 +209,13 @@ const easeWords = (hard: HardDay, { short, unit }: Dose): string => {
 // Each action of the open goals done today, or still asked by its week, the one /semaine counts
 const actionsOf = (
   open: ReadonlyArray<GoalView>,
-  today: string,
+  { today, at }: Pick<DayView, 'today' | 'at'>,
   hard: HardDay | null
 ): Array<ActionToday> =>
   Arr.flatMap(open, (goal) =>
     Arr.flatMap(
       goal.followed?.adherence.actions ?? [],
-      ({ action, days, this_week }): Array<ActionToday> =>
+      ({ action, since, days, this_week }): Array<ActionToday> =>
         pipe(
           Arr.last(days),
           Option.filter(
@@ -231,7 +232,14 @@ const actionsOf = (
                 detail: dose === null ? action.cue : `${goal.title} · ${action.cue}`,
                 done: isDone(state),
                 by_hand: action.check === null,
-                dose: dose && { asked: dose, amount, state, ease: hard && easeWords(hard, dose) },
+                dose: dose && {
+                  asked: dose,
+                  since,
+                  amount,
+                  state,
+                  ease: hard && easeWords(hard, dose),
+                  at,
+                },
               },
             ],
           })
@@ -311,8 +319,7 @@ const wallClock = (iso: string | null) =>
 // The night's bed and wake as instants (the plan counts from noon): the night of the evening before
 // until 05:00, so that a night the clocks change is as long as it is
 const nightInstants = (plan: Extract<Plan, { kind: 'plan' }>, at: number) => {
-  const wall = parisWall(at)
-  const evening = wall.clock < '05:00' ? addDays(wall.day, -1) : wall.day
+  const evening = nightBefore(parisWall(at))
   const instant = (minutes: number) =>
     parisInstant(minutes >= 720 ? addDays(evening, 1) : evening, clock(minutes))
   return Option.all([instant(plan.tonight.bed_min), instant(plan.tonight.wake_min)])
@@ -467,7 +474,7 @@ export const dayViewOf = (input: DayInput): DayView => {
     meals: input.food === null ? null : mealsOf(input.food.eaten),
     ...caffeineOf(input.caffeine),
     things: input.things ?? [],
-    actions: actionsOf(open, today, hardDayOf(input, sleep_s)),
+    actions: actionsOf(open, { today, at: input.at }, hardDayOf(input, sleep_s)),
     weigh: input.scale && !input.weighed,
     bed,
     dinner_by: todayOn ? dinnerBy(input.sleep_plan) : null,
@@ -495,6 +502,7 @@ export const dayViewOf = (input: DayInput): DayView => {
       garmin: input.garmin,
       tomorrow: todayOn ? tomorrowOf(morning, input.facts.planned) : null,
       streak: streakOfGoals(open),
+      lit: input.lantern !== null,
     }),
     moments,
     anytime,
@@ -509,6 +517,7 @@ export const dayViewOf = (input: DayInput): DayView => {
     }),
     race,
     goals: Arr.map(open, goalOf),
+    lantern: input.lantern,
     status: morning.status,
     garmin: input.garmin,
     notes: input.notes,
