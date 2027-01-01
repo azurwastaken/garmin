@@ -1864,24 +1864,16 @@
   color: inherit;
   font-size: inherit;
 }
-/* The weight: its curve, its plan on paper, what is folded; from 1024px the plan and the folds
-   on the right */
-:root .weight-page.with-pane > * {
-  display: contents;
+/* The weight: its cards in one order under 1024px (styles/nutrition.css); from there, what is folded as
+   close to the curve as the cards beside them are */
+@media (max-width: 1023px) {
+  :root .weight-page.with-pane > * {
+    display: contents;
+  }
 }
 @media (min-width: 1024px) {
-  :root .weight-page .weight-hero {
-    grid-area: 1 / 1 / span 2;
-  }
-  :root .weight-page .weight-plan {
-    grid-area: 1 / 2;
-  }
-  :root .weight-page .weight-main > .folds {
-    grid-area: 2 / 2;
-  }
-  :root .weight-page {
-    grid-template-rows: auto 1fr;
-    align-items: start;
+  :root .weight-page .weight-main {
+    gap: 12px;
   }
   /* The coffee: its columns as wide as the other pages' */
   :root .cafe-layout {

@@ -251,16 +251,16 @@ export const diaryOf = (
   }
 }
 
-// The whole app over a diary, at an address, its history to read; or over the history of one closed since,
-// what its pages kept lost with it
-export const appOver = (
+// The whole app over a made-up server, at an address, its history to read; or over the history of one
+// closed since, what its pages kept lost with it
+export const appOver = <Server extends Pick<ReturnType<typeof diaryOf>, 'layer'>>(
   url: string,
-  diary: ReturnType<typeof diaryOf>,
+  server: Server,
   history = Router.memoryHistory(url)
 ) => ({
-  ...diary,
+  ...server,
   history,
-  layer: Layer.merge(diary.layer, Router.memory({ routes: AppRoute, history })),
+  layer: Layer.merge(server.layer, Router.memory({ routes: AppRoute, history })),
 })
 export const opened = HtmlPlay.make(App, Router.props(AppRoute))
 

@@ -166,7 +166,7 @@ describe('the code in a picture', () => {
     expect(codeIn(picture(() => row, row.length))).toBeNull()
   })
 
-  test('stripes, a case’s own code and a page of text say nothing', () => {
+  test('stripes and a case’s own code say nothing', () => {
     expect(codeIn(drawn(Str.repeat('10', 60)))).toBeNull()
     // Two digits at a time, wide and narrow (ITF-14, on the cartons)
     // cspell:disable
@@ -193,7 +193,21 @@ describe('the code in a picture', () => {
       )
     )
     expect(codeIn(drawn(`1010${Arr.join(pairs, '')}11101`))).toBeNull()
-    // Runs of any width, each row its own: 400 pictures
+  })
+
+  test('a page of text says nothing', () => {
+    const WIDTH = 340
+    const row = (bars: string) =>
+      rowOf(Str.slice(0, WIDTH)(Str.padEnd(WIDTH, '0')(margined(bars))), { ...PLAIN, unit: 2 })
+    // Twenty rows a picture, each read twice
+    const ROWS = 20
+    const page = (rows: ReadonlyArray<ReadonlyArray<number>>) =>
+      codeIn(picture((y) => rows[Math.floor((y - 3) / 10)] ?? null, 2 * WIDTH))
+    const code = row(barsOf(LONG))
+    expect(
+      Arr.makeBy(ROWS, (at) => page(Arr.makeBy(ROWS, (i) => (i === at ? code : row('')))))
+    ).toStrictEqual(Arr.replicate(LONG, ROWS))
+    // Runs of any width, dark and light in turn: 400 rows of them
     const next = (seed: number) => (seed * 1_103_515_245 + 12_345) % 2_147_483_648
     const text = (seed: number) => {
       const [, runs] = Arr.mapAccum(Arr.range(0, 119), seed, (from, at) => {
@@ -203,9 +217,10 @@ describe('the code in a picture', () => {
           Str.repeat(at % 2 === 0 ? '1' : '0', 1 + (Math.floor(to / 65_536) % 4)),
         ] as const
       })
-      return drawn(Arr.join(runs, ''), { unit: 2 })
+      return row(Arr.join(runs, ''))
     }
-    expect(Arr.filter(Arr.range(1, 400), (seed) => codeIn(text(seed)) !== null)).toStrictEqual([])
+    const pages = Arr.chunksOf(Arr.map(Arr.range(1, 400), text), ROWS)
+    expect(Arr.map(pages, page)).toStrictEqual(Arr.replicate(null, 400 / ROWS))
   })
 
   test('an empty picture says nothing', () => {

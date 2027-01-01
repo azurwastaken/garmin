@@ -13,17 +13,18 @@ import { MIN_SLOPE_SPAN_DAYS, MIN_SLOPE_WEIGH_INS } from '../../nutrition/trend.
 import { LineChart } from '../charts/line-chart.ts'
 import { shortDay } from '../charts/shared.ts'
 import { LeversCard, PeakCard } from '../nutrition/peak-section.ts'
-import { PlanCard } from '../nutrition/today-cards.ts'
+import { LastWeighIn, PlanCard } from '../nutrition/today-cards.ts'
 import { WeightChart } from '../nutrition/weight-chart.ts'
 import { kg, statusText, trendLine, weightLead } from '../nutrition/words.ts'
+import { GetMeasurements } from '../queries/get-measurements.ts'
 import { GetNutrition } from '../queries/get-nutrition.ts'
 import { AppRoute } from '../routes.ts'
 
 // The weight, as a trend: the sentence says the pace against the plan agreed with the coach, the
 // hero draws the 7-day mean large over the weigh-ins with the target. Beside it the plan and its
-// phases (a race's); then, folded, the peak weight and its levers, fat and muscle, and how it is
-// all computed. What to eat and take today is /repas'. The plan is data/nutrition/plan.json (the
-// MCP's set_nutrition_plan)
+// phases (a race's), the last weigh-in, the body's measurements and the protein eaten; then, folded,
+// the peak weight and its levers, fat and muscle, and how it is all computed. What to eat and take
+// today is /repas'. The plan is data/nutrition/plan.json (the MCP's set_nutrition_plan)
 
 type Span = (typeof NUTRITION_SPANS)[number]
 
@@ -201,7 +202,11 @@ const Method = <M>(h: Html.H<M>, view: NutritionView) => {
   )
 }
 
-const Loaded = <M>(h: Html.H<M>, view: NutritionView) =>
+const Loaded = <M>(
+  h: Html.H<M>,
+  view: NutritionView,
+  measured: Parameters<typeof LastWeighIn>[2]
+) =>
   h.div
     .class('with-pane weight-page')
     .children(
@@ -213,7 +218,7 @@ const Loaded = <M>(h: Html.H<M>, view: NutritionView) =>
             .class('card folds')
             .children(Peak(h, view), Composition(h, view.days), Method(h, view))
         ),
-      h.div.class('pane weight-pane').children(PlanCard(h, view))
+      h.div.class('pane weight-pane').children(PlanCard(h, view), LastWeighIn(h, view, measured))
     )
 
 export const NutritionPage = Html.component({
@@ -223,6 +228,7 @@ export const NutritionPage = Html.component({
   message: Schema.Never,
   queries: {
     nutrition: { query: GetNutrition, args: ({ props }) => ({ span: props.route.search.days }) },
+    measurements: { query: GetMeasurements, args: () => ({}) },
   },
 }).make({
   init: () => ({}),
@@ -258,7 +264,7 @@ export const NutritionPage = Html.component({
       AsyncResult.match(result, {
         onInitial: () => h.p.class('muted').children('Chargement…'),
         onFailure: () => h.p.attr('role', 'alert').children('Le poids ne se charge pas.'),
-        onSuccess: ({ value }) => Loaded(h, value),
+        onSuccess: ({ value }) => Loaded(h, value, h.queries.measurements),
       })
     )
   },

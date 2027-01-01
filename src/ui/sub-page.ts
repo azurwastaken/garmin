@@ -7,8 +7,8 @@ import { ErrorLine, held } from './goals/parts.ts'
 import { Icon } from './kit/icons.ts'
 import type { IconName } from './kit/icons.ts'
 
-// A page opened from another, and the form on it: a field, what became of what it sends, how it ends; then
-// what the page it goes back to says of it
+// A page opened from another, the lines that lead there, and the form on it: a field, what became of what it
+// sends, how it ends; then what the page it goes back to says of it
 
 // The page it is under
 export interface Home {
@@ -39,6 +39,26 @@ export const Nowhere = <M>(
     .children(Icon(h, 'chevron-left', 20), home.name),
   PageHead(h, title, lead),
 ]
+
+// Words of a card that lead to another page, after their mark
+export const PlateLink = <M>(
+  h: Html.H<M>,
+  { href, icon, words }: { readonly href: string; readonly icon: IconName; readonly words: string }
+) =>
+  h.a
+    .class('plate-link')
+    .attr('href', href)
+    .children(Icon(h, icon, 18), words)
+
+// A line of a list that leads to a page: its name, and under it what is there
+export const PlateRow = <M>(
+  h: Html.H<M>,
+  { href, name, words }: { readonly href: string; readonly name: string; readonly words: string },
+  icon: IconName = 'chevron-right'
+) =>
+  h.li.children(
+    h.a.attr('href', href).children(h.span(name, ' ', h.small(words)), Icon(h, icon, 18))
+  )
 
 // What became of what a form sends: nothing yet, on its way until the next page shows, or refused
 export const SentJson = UiSchema.TaggedEnum({

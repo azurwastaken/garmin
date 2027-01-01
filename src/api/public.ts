@@ -1652,7 +1652,7 @@ const logMeasurement = tool(
   {
     name: 'log_measurement',
     title: 'Note body measurements',
-    description: `Note body measurements in cm on a day (YYYY-MM-DD in Paris, today by default): only the parts given change, null takes one away, a day left with none goes. Each from ${CM.min} to ${CM.max}. Returns the day's entry, or null. Write what the user measured, never an estimate.`,
+    description: `Note body measurements in cm on a day (YYYY-MM-DD in Paris, today by default): only the parts given change, null takes one away, a day left with none goes. Each from ${CM.minimum} to ${CM.maximum}. Returns the day's entry, or null. Write what the user measured, never an estimate.`,
     method: 'POST',
     path: '/measurements',
     tags: ['nutrition'],

@@ -23,10 +23,15 @@ import { FoodPage } from './pages/food-page.ts'
 import { Backfill, GarminLogout, GarminPage, WithingsLogout } from './pages/garmin-page.ts'
 import { GoalsPage } from './pages/goals-page.ts'
 import { HomePage } from './pages/home-page.ts'
+import { MeasureFormPage } from './pages/measure-form-page.ts'
+import { MeasurementPage } from './pages/measurement-page.ts'
+import { MeasurementsPage } from './pages/measurements-page.ts'
 import { MemoryPage } from './pages/memory-page.ts'
 import { NutritionPage } from './pages/nutrition-page.ts'
+import { PhasePage } from './pages/phase-page.ts'
 import { ProgressionPage } from './pages/progression-page.ts'
 import { ProjectionsPage } from './pages/projections-page.ts'
+import { ProteinsPage } from './pages/proteins-page.ts'
 import { RacePage } from './pages/race-page.ts'
 import { RacesPage } from './pages/races-page.ts'
 import { RunsPage } from './pages/runs-page.ts'
@@ -49,6 +54,7 @@ import { GetDashboard } from './queries/get-dashboard.ts'
 import { GetDay } from './queries/get-day.ts'
 import { GetFoodDay } from './queries/get-food-day.ts'
 import { GetGoals } from './queries/get-goals.ts'
+import { GetMeasurements } from './queries/get-measurements.ts'
 import { GetMemory } from './queries/get-memory.ts'
 import { GetNutrition } from './queries/get-nutrition.ts'
 import { GetProgression } from './queries/get-progression.ts'
@@ -109,6 +115,11 @@ export const prepare = (settings: SettingsJson) =>
     FoodAgain: (route) => [Router.page(FoodAgainPage, { route })],
     FoodCode: () => [],
     Nutrition: (route) => [Router.page(NutritionPage, { route })],
+    Phase: (route) => [Router.page(PhasePage, { route })],
+    Proteins: () => [Router.page(ProteinsPage)],
+    Measurements: (route) => [Router.page(MeasurementsPage, { route })],
+    MeasureForm: (route) => [Router.page(MeasureFormPage, { route })],
+    Measurement: (route) => [Router.page(MeasurementPage, { route })],
     Caffeine: () => [Router.page(CaffeinePage)],
     Garmin: (route) => [Router.page(GarminPage, { route })],
     Access: () => [Router.page(AccessPage)],
@@ -135,6 +146,7 @@ export const PagesLayer = Layer.mergeAll(
   GetDay.layer,
   GetFoodDay.layer,
   GetGoals.layer,
+  GetMeasurements.layer,
   GetMemory.layer,
   GetNutrition.layer,
   GetProgression.layer,

@@ -4,6 +4,7 @@ import type { FoodDayView } from '../../api/views.ts'
 import type { MealKind } from '../../meals/meal.ts'
 import { Icon } from '../kit/icons.ts'
 import { AppRoute } from '../routes.ts'
+import { PlateLink } from '../sub-page.ts'
 
 // The other ways to a meal (styles/plate.css): a food by its bar code, today's by the last one noted. Then
 // the way to the weight, which the food is for
@@ -45,9 +46,10 @@ export const Ways = <M>(
             .attr('href', AppRoute.FoodAgain.href({ params: { day: last, meal } }))
             .children(Icon(h, 'repeat-2', 18), 'Reprendre un repas')
       ),
-      h.a
-        .class('plate-link')
-        .attr('href', AppRoute.Nutrition.href())
-        .children(Icon(h, 'scale', 18), 'Voir le poids et les mesures')
+      PlateLink(h, {
+        href: AppRoute.Nutrition.href(),
+        icon: 'scale',
+        words: 'Voir le poids et les mesures',
+      })
     )
 }

@@ -9,8 +9,8 @@ import { round } from '../numbers.ts'
 
 // One bound for every part: no adult's is past it (21.6 to 146.9 in ANSUR II), ten times one is, or a
 // tenth of it: a comma lost
-export const CM = { min: 15, max: 210 }
-const Centimetres = Schema.Finite.check(Schema.isBetween({ minimum: CM.min, maximum: CM.max }))
+export const CM = { minimum: 15, maximum: 210 }
+const Centimetres = Schema.Finite.check(Schema.isBetween(CM))
 
 // In the order they are asked and read
 const Sheet = Schema.Struct({
@@ -51,7 +51,7 @@ export type Change = typeof ChangeJson.Type
 
 const latestFirst = Order.mapInput(Order.flip(Order.String), (entry: Entry) => entry.day)
 
-const entryOn = (entries: Entries, day: string) =>
+export const entryOn = (entries: Entries, day: string) =>
   Option.getOrNull(Arr.findFirst(entries, (entry) => entry.day === day))
 
 const without = (entries: Entries, day: string) => Arr.filter(entries, (entry) => entry.day !== day)

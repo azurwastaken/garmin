@@ -25,12 +25,17 @@ import { GarminPage } from './pages/garmin-page.ts'
 import { GoalsPage } from './pages/goals-page.ts'
 import { HomePage } from './pages/home-page.ts'
 import { LoginPage } from './pages/login-page.ts'
+import { MeasureFormPage } from './pages/measure-form-page.ts'
+import { MeasurementPage } from './pages/measurement-page.ts'
+import { MeasurementsPage } from './pages/measurements-page.ts'
 import { MemoryPage } from './pages/memory-page.ts'
 import { NotFound } from './pages/not-found.ts'
 import { NutritionPage } from './pages/nutrition-page.ts'
 import { PasswordPage } from './pages/password-page.ts'
+import { PhasePage } from './pages/phase-page.ts'
 import { ProgressionPage } from './pages/progression-page.ts'
 import { ProjectionsPage } from './pages/projections-page.ts'
+import { ProteinsPage } from './pages/proteins-page.ts'
 import { RacePage } from './pages/race-page.ts'
 import { RacesPage } from './pages/races-page.ts'
 import { RunsPage } from './pages/runs-page.ts'
@@ -287,6 +292,13 @@ const AppNoDeps = Html.component({
             FoodCode: (route) =>
               FoodCodePage(h, { key: AppRoute.print(route), props: { route, pressed } }),
             Nutrition: (route) => NutritionPage(h, { key, props: { route } }),
+            Phase: (route) => PhasePage(h, { key, props: { route } }),
+            Proteins: () => ProteinsPage(h, { key }),
+            Measurements: (route) => MeasurementsPage(h, { key, props: { route } }),
+            // By its day too: what is typed for one is never another's
+            MeasureForm: (route) =>
+              MeasureFormPage(h, { key: AppRoute.print(route), props: { route } }),
+            Measurement: (route) => MeasurementPage(h, { key, props: { route } }),
             Caffeine: () => CaffeinePage(h, { key }),
             Garmin: (route) => GarminPage(h, { key, props: { route } }),
             Access: () => AccessPage(h, { key }),

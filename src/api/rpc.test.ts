@@ -51,7 +51,7 @@ const App = testLayer(
 )
 
 // The plan's file, for the time of a test
-const planned = (content: unknown) =>
+const planned = (content: string | object) =>
   Effect.acquireRelease(put(PLAN_PATH, content), () =>
     Effect.andThen(dataDir, (dir) =>
       Effect.flatMap(Effect.all([FileSystem.FileSystem, Path.Path]), ([fs, path]) =>

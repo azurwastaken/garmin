@@ -149,6 +149,8 @@ const PATHS = {
   'move-right': 'M18 8l4 4-4 4M2 12h20',
   'arrow-left': 'M12 19l-7-7 7-7M19 12H5',
   'repeat-2': 'M2 9l3-3 3 3M13 18H7a2 2 0 0 1-2-2V6M22 15l-3 3-3-3M11 6h6a2 2 0 0 1 2 2v10',
+  ruler:
+    'M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0ZM14.5 12.5l2-2M11.5 9.5l2-2M8.5 6.5l2-2M17.5 15.5l2-2',
 } as const
 
 export type IconName = keyof typeof PATHS

@@ -3,7 +3,7 @@ import { UiRpc } from 'effect/ui'
 import { WebRpcs } from '../../api/rpcs.ts'
 import { Api } from '../rpc.ts'
 
-import { FoodTag, GarminTag } from './tags.ts'
+import { FoodTag, GarminTag, NutritionTag } from './tags.ts'
 
 // The weight trend over the span, today's target and the phase
 export class GetNutrition extends UiRpc.QueryService<GetNutrition>()('nutrition/GetNutrition', {
@@ -11,5 +11,5 @@ export class GetNutrition extends UiRpc.QueryService<GetNutrition>()('nutrition/
   client: Api,
   tag: 'Nutrition',
   staleTime: '1 minute',
-  tags: [GarminTag, FoodTag],
+  tags: [GarminTag, FoodTag, NutritionTag],
 }) {}

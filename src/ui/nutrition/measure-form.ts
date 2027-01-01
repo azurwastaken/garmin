@@ -1,0 +1,261 @@
+import {
+  Array as Arr,
+  Equal,
+  Number as Num,
+  Option,
+  Order,
+  Record as Rec,
+  Result,
+  Schema,
+  String as Str,
+} from 'effect'
+import { Command, Component, Head, UiSchema } from 'effect/ui'
+import { Html, HtmlCommand } from 'effect/ui/html'
+
+import { Json } from '../../api/rpcs.ts'
+import { fullDate, quoted } from '../../format.ts'
+import { fieldNumber, typedNumber } from '../../numbers.ts'
+import { CM, entryOn, PARTS } from '../../nutrition/measure.ts'
+import type { Change, Entry, MeasurementsView, Part } from '../../nutrition/measure.ts'
+import { held } from '../goals/parts.ts'
+import { Icon } from '../kit/icons.ts'
+import { GoTo, Leave } from '../leave.ts'
+import { AppRoute } from '../routes.ts'
+import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
+import { FormEnd, FormField, PageHead } from '../sub-page.ts'
+
+import { SaveMeasurements } from './commands.ts'
+import { EraseSheet } from './erase-sheet.ts'
+import { eraseWords, PART_NAMES } from './measure-words.ts'
+
+// A day's sheet (styles/plate.css): its date, then the eight parts, with that day's own values once it has
+// some. What was touched alone is sent, laid over the sheet as it is then. Under it, the way to erase the
+// sheet, asked in its place
+
+export type TypedSheet = Partial<Readonly<Record<Part, string>>>
+
+const FieldJson = Schema.Literals(['day', ...PARTS])
+type Field = typeof FieldJson.Type
+
+// What a sheet as typed changes of its day's, or the first thing wrong with it: its date, a value from the
+// top, then that nothing would be left
+export const sheetTyped = (
+  { day, typed }: { readonly day: string; readonly typed: TypedSheet },
+  { days, today }: Pick<MeasurementsView, 'days' | 'today'>
+): Result.Result<Change, { readonly field: Field; readonly words: string }> => {
+  if (day === '' || day > today) {
+    return Result.fail({
+      field: 'day',
+      words: `Choisis une date au plus tard le ${fullDate(today)}.`,
+    })
+  }
+  const values = Arr.flatMap(PARTS, (part) => {
+    const text = typed[part]
+    return text === undefined
+      ? []
+      : [{ part, cm: Str.trim(text) === '' ? null : (typedNumber(text) ?? Number.NaN) }]
+  })
+  const wrong = Arr.findFirst(values, ({ cm }) => cm !== null && !Num.between(cm, CM))
+  if (Option.isSome(wrong)) {
+    return Result.fail({
+      field: wrong.value.part,
+      words: `Saisis une valeur entre ${CM.minimum} et ${CM.maximum} cm.`,
+    })
+  }
+  const change: Change = Rec.fromEntries(Arr.map(values, ({ part, cm }) => [part, cm]))
+  const sheet = entryOn(days, day)
+  const laid = { ...sheet, ...change }
+  return Arr.some(PARTS, (part) => typeof laid[part] === 'number')
+    ? Result.succeed(change)
+    : Result.fail({
+        field: 'waist',
+        words:
+          sheet === null
+            ? 'Indique au moins une mesure.'
+            : `Utilise ${quoted(eraseWords(day, today))} pour retirer toute la fiche.`,
+      })
+}
+
+const StageJson = UiSchema.TaggedEnum({
+  Typing: {},
+  Wrong: { field: FieldJson, words: Schema.String },
+  // On its way, until the next page shows
+  Sending: {},
+  Refused: { words: Schema.String },
+  // Whether to erase the sheet of the day
+  Erasing: { was: Json<Entry>() },
+})
+type Stage = typeof StageJson.Type
+
+const ModelJson = Schema.Struct({
+  // '' while the date is empty
+  day: Schema.String,
+  // What was touched, and the day it was typed on
+  typed: Json<TypedSheet>(),
+  typedOn: Schema.String,
+  stage: StageJson,
+})
+
+// It follows the date to a day without a sheet; one that has its own shows that one
+const typedHere = ({ day, typed, typedOn }: typeof ModelJson.Type, sheet: Entry | null) =>
+  sheet === null || day === typedOn ? typed : {}
+
+const MeasureMessage = UiSchema.TaggedEnum({
+  ChoseDay: { day: Schema.String },
+  Typed: { part: Schema.Literals(PARTS), value: Schema.String },
+  Submitted: {},
+  PressedCancel: {},
+  Saved: {},
+  Failed: { reason: Schema.String },
+  PressedErase: {},
+  KeptSheet: {},
+})
+
+const DayField = Html.ref('DayField', 'input')
+const PartField = Html.ref('PartField', 'input')
+const Erase = Html.ref('Erase', 'button')
+const silent = () => Component.noop
+const focusField = (field: Field) =>
+  HtmlCommand.focus(field === 'day' ? DayField : PartField.at(field), silent)
+
+const titleOf = (stage: Stage) => (stage._tag === 'Erasing' ? 'Mensurations' : 'Noter les mesures')
+
+export const MeasureForm = Html.component({
+  name: 'MeasureForm',
+  props: Schema.Struct({
+    route: AppRoute.subset(['MeasureForm']),
+    view: Json<MeasurementsView>(),
+  }),
+  model: ModelJson,
+  message: MeasureMessage,
+  // Back brings what was typed, ready to be sent again
+  restore: (model) => ({ ...model, stage: StageJson.Typing() }),
+}).make({
+  init: ($) => {
+    const { route, view } = $.props
+    const day = Order.min(Order.String)(route.search.day ?? view.today, view.today)
+    return { day, typed: {}, typedOn: day, stage: StageJson.Typing() }
+  },
+  update: ($, message) => {
+    const { route, view } = $.props
+    const { day, stage } = $.model
+    // While it is on its way, only what it answers changes anything
+    if (stage._tag === 'Sending' && !Arr.contains(['Saved', 'Failed'], message._tag)) {
+      return $.model
+    }
+    const sheet = entryOn(view.days, day)
+    const typed = typedHere($.model, sheet)
+    const leave = Leave.make({ from: route, to: AppRoute.Measurements.href() }).pipe(Command.asNoop)
+    return MeasureMessage.match(message, {
+      ChoseDay: (chosen) => $.evolve({ day: chosen.day, stage: StageJson.Typing() }),
+      Typed: ({ part, value }) =>
+        $.evolve({ typed: { ...typed, [part]: value }, typedOn: day, stage: StageJson.Typing() }),
+      Submitted: () =>
+        Result.match(sheetTyped({ day, typed }, view), {
+          onFailure: ({ field, words }) =>
+            $.evolve({ stage: StageJson.Wrong({ field, words }) }).run(focusField(field)),
+          onSuccess: (change) =>
+            // Left as it was: nothing to write
+            Equal.equals(change, {})
+              ? $.run(leave)
+              : $.evolve({ stage: StageJson.Sending() }).run(
+                  SaveMeasurements.make({ day, change }).pipe(
+                    Command.match({
+                      onSuccess: () => MeasureMessage.Saved(),
+                      onFailure: (error) => MeasureMessage.Failed({ reason: failureOf(error) }),
+                    }),
+                    Command.afterRefetch(REFETCH_BUDGET)
+                  )
+                ),
+        }),
+      PressedCancel: () => $.run(leave),
+      Saved: () =>
+        $.run(
+          GoTo.make({
+            from: route,
+            to: AppRoute.Measurements.href({ search: { said: 'saved' } }),
+            replace: true,
+          }).pipe(Command.asNoop)
+        ),
+      Failed: ({ reason }) => $.evolve({ stage: StageJson.Refused({ words: reason }) }),
+      PressedErase: () =>
+        sheet === null ? $.model : $.evolve({ stage: StageJson.Erasing({ was: sheet }) }),
+      KeptSheet: () =>
+        $.evolve({ stage: StageJson.Typing() }).run(HtmlCommand.focus(Erase, silent)),
+    })
+  },
+  head: ({ model }) => [Head.title(titleOf(model.stage))],
+  view: (h, model) => {
+    const { route, view } = h.props
+    const { today } = view
+    const { day, stage } = model
+    const head = PageHead(h, titleOf(stage), 'Une seule fiche par jour')
+    if (stage._tag === 'Erasing') {
+      return h.div.children(
+        head,
+        EraseSheet(h, {
+          key: 'erase',
+          props: { route, was: stage.was, today },
+          onEmit: { Left: () => MeasureMessage.KeptSheet() },
+        })
+      )
+    }
+    const sheet = entryOn(view.days, day)
+    const typed = typedHere(model, sheet)
+    const isHeld = stage._tag === 'Sending'
+    const isWrong = (field: Field) => stage._tag === 'Wrong' && stage.field === field
+    return h.div.children(
+      head,
+      h.form
+        .key('form')
+        .class('card plate-form plate-slim')
+        .attr('novalidate', '')
+        .on('submit', MeasureMessage.Submitted())
+        .children(
+          FormField(h, {
+            label: 'Jour',
+            value: day,
+            ref: DayField,
+            attrs: { type: 'date', max: today },
+            isHeld,
+            isWrong: isWrong('day'),
+            typed: (value) => MeasureMessage.ChoseDay({ day: value }),
+          }),
+          h.p.class('kicker').children('En centimètres'),
+          h.p.class('note').children('Renseigne seulement les mesures que tu as prises.'),
+          h.div.class('plate-fields').children(
+            Arr.map(PARTS, (part) =>
+              FormField(h, {
+                label: PART_NAMES[part],
+                value: typed[part] ?? fieldNumber(sheet?.[part] ?? null),
+                ref: PartField.at(part),
+                attrs: { inputmode: 'decimal', autocomplete: 'off' },
+                isHeld,
+                isWrong: isWrong(part),
+                typed: (value) => MeasureMessage.Typed({ part, value }),
+              })
+            )
+          ),
+          FormEnd(h, {
+            words: 'Enregistrer',
+            icon: 'check',
+            isHeld,
+            error: stage._tag === 'Wrong' || stage._tag === 'Refused' ? stage.words : null,
+            left: MeasureMessage.PressedCancel(),
+          }),
+          sheet !== null &&
+            h.div
+              .key('erase')
+              .class('plate-rule')
+              .children(
+                h.button
+                  .ref(Erase)
+                  .attrs({ type: 'button', 'aria-disabled': held(isHeld) })
+                  .class('link')
+                  .on('click', MeasureMessage.PressedErase())
+                  .children(Icon(h, 'trash-2', 18), eraseWords(day, today))
+              )
+        )
+    )
+  },
+})

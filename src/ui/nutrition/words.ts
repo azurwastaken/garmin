@@ -1,10 +1,11 @@
-import { fmt, signed } from '../../format.ts'
+import { fmt, shortDate, signed, withYear } from '../../format.ts'
 import { aimOf } from '../../nutrition/plan.ts'
 import type { DayType, Gain, NutritionPlan, Phase } from '../../nutrition/plan.ts'
 import { MIN_SLOPE_SPAN_DAYS, MIN_SLOPE_WEIGH_INS } from '../../nutrition/trend.ts'
 import type { Status, Trend } from '../../nutrition/trend.ts'
 
-// The words the weight page shares: a weight, a day's type, the status of the trend, its sentence
+// The words the weight page and those under it share: a day, a weight, a day's type, the status of the
+// trend, its sentence, the days of food
 
 export const DAY_LABEL: Record<DayType, string> = {
   rest: 'Jour de repos',
@@ -13,7 +14,18 @@ export const DAY_LABEL: Record<DayType, string> = {
   long: 'Sortie longue',
 }
 
+// 31 janvier, with the year when it is not this one's
+export const dateSaid = (day: string, today: string) => withYear(shortDate, day, today)
+
 export const kg = (value: number, digits = 1) => `${fmt(value, digits)}\u00A0kg`
+
+// The days whose proteins count
+export const notedWords = (days: number) => {
+  if (days === 0) {
+    return 'Aucun jour de repas noté'
+  }
+  return days === 1 ? '1 jour de repas noté' : `${days} jours de repas notés`
+}
 
 // A gain's interval: « +0,15 à +0,25 kg par semaine »
 export const gainWords = ({ min, max }: Gain) => `+${fmt(min, 2)} à +${kg(max, 2)} par semaine`

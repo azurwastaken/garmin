@@ -13,6 +13,7 @@ import type { Instant } from '../caffeine/intake.ts'
 import type { Feature } from '../features.ts'
 import { MEAL_KINDS } from '../meals/meal.ts'
 import { Monday, StatusDay } from '../morning/status.ts'
+import { PARTS } from '../nutrition/measure.ts'
 import { EXERCISE_IDS } from '../strength/lighter.ts'
 
 // What was just done of a season, for the page one is sent to
@@ -120,6 +121,23 @@ export const AppRoute = Route.union({
   Nutrition: Route.make('/nutrition', {
     search: { days: withDefault(Schema.Literals(NUTRITION_SPANS), 90) },
   }),
+  // The gain under way put right; the protein eaten these weeks
+  Phase: Route.make('/nutrition/phase'),
+  Proteins: Route.make('/nutrition/proteines'),
+  // The body's measurements, and what was just done of a day's; the sheet of a day, today's when left out;
+  // a part over time
+  Measurements: Route.make('/nutrition/mensurations', {
+    search: {
+      day: Schema.optional(StatusDay),
+      said: Schema.optional(Schema.Literals(['saved', 'erased', 'erased-one'])),
+    },
+  }),
+  MeasureForm: Route.make('/nutrition/mensurations/noter', {
+    search: { day: Schema.optional(StatusDay) },
+  }),
+  Measurement: Route.make('/nutrition/mensurations/:part', {
+    params: { part: Schema.Literals(PARTS) },
+  }),
   Caffeine: Route.make('/cafe'),
   Garmin: Route.make('/garmin', {
     // What the Withings or Strava callback came to (see server/withings.ts, server/strava.ts)
@@ -169,6 +187,11 @@ export const UNDER: Partial<Record<AppRoute['_tag'], AppRoute['_tag']>> = {
   FoodEdit: 'Food',
   FoodAgain: 'Food',
   FoodCode: 'Food',
+  Phase: 'Nutrition',
+  Proteins: 'Nutrition',
+  Measurements: 'Nutrition',
+  MeasureForm: 'Nutrition',
+  Measurement: 'Nutrition',
 }
 
 // The optional part of the app a page belongs to (see features.ts): not found while it is off
@@ -193,6 +216,11 @@ export const FEATURE_OF: Partial<Record<AppRoute['_tag'], Feature>> = {
   FoodAgain: 'nutrition',
   FoodCode: 'nutrition',
   Nutrition: 'nutrition',
+  Phase: 'nutrition',
+  Proteins: 'nutrition',
+  Measurements: 'nutrition',
+  MeasureForm: 'nutrition',
+  Measurement: 'nutrition',
   Caffeine: 'caffeine',
 }
 

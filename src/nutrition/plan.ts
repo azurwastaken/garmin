@@ -162,6 +162,8 @@ export const targetOn = (
     : { kg: plan.target_kg, way: 'down' }
 }
 
+export const NO_GAIN = 'Aucune prise de poids n’est en cours. Elle se convient avec le coach.'
+
 // The plan with the bounds of the gain under way changed, or why not, in French
 export const withGain = (
   plan: NutritionPlan,
@@ -176,7 +178,7 @@ export const withGain = (
           phase === under ? { ...under, gain_kg_per_week: gain } : phase
         ),
       })
-    : Result.fail('Aucune prise de poids n’est en cours. Elle se convient avec le coach.')
+    : Result.fail(NO_GAIN)
 }
 
 export interface SessionKcal {

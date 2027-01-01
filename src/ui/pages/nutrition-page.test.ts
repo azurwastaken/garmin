@@ -1,19 +1,19 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Array as Arr, Effect, Layer } from 'effect'
+import { Effect, Layer } from 'effect'
 import { HtmlLocator, HtmlPlay, ssr } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
 
 import { over } from '../../../test/over.ts'
 import { Refused } from '../../api/rpcs.ts'
-import { addDays } from '../../days.ts'
 import { unbroken } from '../../format.ts'
-import { leverWindows } from '../../nutrition/levers.ts'
-import { nutritionView } from '../../nutrition/nutrition.ts'
-import type { NutritionView } from '../../nutrition/nutrition.ts'
+import { measurementsView } from '../../nutrition/measure.ts'
+import type { Entry, MeasurementsView } from '../../nutrition/measure.ts'
+import type { nutritionView, NutritionView } from '../../nutrition/nutrition.ts'
 import { DEFAULT_PLAN } from '../../nutrition/plan.ts'
 import { TURNING } from '../../nutrition/testing.ts'
 import { dailyWeighIns } from '../../nutrition/trend.ts'
+import { eatenBefore, LATEST, viewOn, weighed } from '../nutrition/testing.ts'
 import { AppRoute } from '../routes.ts'
 import { apiOf } from '../testing.ts'
 
@@ -23,52 +23,22 @@ import { NutritionPage } from './nutrition-page.ts'
 
 const TODAY = '2026-12-10'
 
-// A weigh-in every other day for five weeks, up to a day and its weight, at a pace in kg a week
-const weighed = (until: string, kg: number, perWeek: number) =>
-  dailyWeighIns(
-    Arr.makeBy(18, (index) => {
-      const day = addDays(until, -2 * index)
-      return {
-        time: `${day}T06:00:00.000Z`,
-        day,
-        weight_kg: kg - (perWeek / 7) * 2 * index,
-        body_fat_pct: 18,
-        muscle_mass_kg: 55,
-        source: 'WITHINGS',
-      }
-    })
-  )
-
-const viewOf = (change: Partial<Parameters<typeof nutritionView>[0]> = {}): NutritionView =>
-  nutritionView({
-    plan: DEFAULT_PLAN,
-    today: TODAY,
-    span: 90,
-    weighIns: weighed(TODAY, 70.4, -0.4),
-    over: false,
-    done: [],
-    planned: [],
-    burn: { before: [], resting: [] },
-    z4FloorBpm: null,
-    supplements: [],
-    facts: {
-      active_days: 20,
-      strength_sessions: 4,
-      running_km: 240,
-      steps: Array.from({ length: 28 }, () => 6000),
-      nights: [],
-    },
-    windows: leverWindows(TODAY),
-    food: [],
-    ...change,
-  })
+const viewOf = (change: Partial<Parameters<typeof nutritionView>[0]> = {}) => viewOn(TODAY, change)
 
 // The same on a day of the plan that turns
 const viewIn = (today: string, weighIns: ReturnType<typeof dailyWeighIns>) =>
-  viewOf({ plan: TURNING, today, weighIns, windows: leverWindows(today) })
+  viewOn(today, { plan: TURNING, weighIns })
+
+// The body's measurements, these sheets of them
+const measured = (...sheets: ReadonlyArray<Entry>) =>
+  Effect.succeed(measurementsView(sheets, TODAY))
 
 // The page at a span, over what the server answers for it
-const pageOf = (answer: Effect.Effect<NutritionView, Refused>, days: 90 | 365 = 90) => {
+const pageOf = (
+  answer: Effect.Effect<NutritionView, Refused>,
+  days: 90 | 365 = 90,
+  measurements: Effect.Effect<MeasurementsView, Refused> = measured()
+) => {
   const spans: Array<number> = []
   return {
     spans,
@@ -79,6 +49,7 @@ const pageOf = (answer: Effect.Effect<NutritionView, Refused>, days: 90 | 365 = 
             spans.push(span)
             return answer
           },
+          Measurements: () => measurements,
         }).pipe(Layer.provideMerge(TestHost.layer()))
       )
     ),
@@ -209,8 +180,11 @@ describe('NutritionPage', () => {
       yield* play
         .expect(Locator.className('weight-plan'))
         .toHaveText(
-          'Prise de poidsDans le rythmeTendance +0,2 kg / sem.Intervalle du plan · +0,15 à +0,25 kg par semaineJusqu’au 30 avril, encore 97 jours.Ensuite, maintien du 1er mai au 30 juin.Vers 70 kg. Convenu le 20 décembre 2026 avec le coach.'
+          'Prise de poidsDans le rythmeTendance +0,2 kg / sem.Intervalle du plan · +0,15 à +0,25 kg par semaineJusqu’au 30 avril, encore 97 jours.Ensuite, maintien du 1er mai au 30 juin.Vers 70 kg. Convenu le 20 décembre 2026 avec le coach.Modifier la phase'
         )
+      yield* play
+        .expect(HtmlLocator.role('link', { name: 'Modifier la phase' }))
+        .toHaveAttribute('href', '/nutrition/phase')
       yield* play.expect(Locator.text('70\u00A0kg, ta cible')).toExist()
       yield* play
         .expect(
@@ -377,13 +351,109 @@ describe('NutritionPage', () => {
     Effect.gen(function* () {
       const result = yield* ssr(NutritionPage, { route: AppRoute.Nutrition() }).pipe(
         over(
-          apiOf({ Nutrition: () => Effect.succeed(viewOf()) }).pipe(
-            Layer.provideMerge(TestHost.layer())
-          )
+          apiOf({
+            Nutrition: () => Effect.succeed(viewOf()),
+            Measurements: () => measured(LATEST),
+          }).pipe(Layer.provideMerge(TestHost.layer()))
         )
       )
       assert.include(result.html, 'Le plan')
       assert.include(result.html, 'Poids de forme · long terme')
+      assert.include(result.html, 'Dernière pesée')
+      assert.include(result.html, '8 mesures')
+    })
+  )
+})
+
+describe('the last weigh-in', () => {
+  const card = Locator.className('weight-last')
+  const WEIGHED = { time: '2026-12-09T06:00:00.000Z', day: '2026-12-09', weight_kg: 68.2 }
+  const scaled = { ...WEIGHED, body_fat_pct: 18.5, muscle_mass_kg: 55, source: 'WITHINGS' }
+
+  test.effect('gives its own day and its source, then leads to what goes with it', () =>
+    Effect.gen(function* () {
+      const view = viewOf({
+        weighIns: dailyWeighIns([scaled]),
+        food: eatenBefore(TODAY, 12, 96),
+      })
+      const play = yield* pageOf(
+        Effect.succeed(view),
+        90,
+        measured({ day: '2026-12-04', waist: 77, hips: 94 })
+      ).play
+      yield* play
+        .expect(card)
+        .toHaveText(
+          'Dernière pesée9 décembre · WithingsPoids 68,2 kgMasse grasse 18,5 %Mensurations 2 mesures · 4 décembreProtéines 12 jours de repas notés'
+        )
+      yield* play
+        .expect(HtmlLocator.role('link', { name: 'Mensurations 2 mesures · 4 décembre' }))
+        .toHaveAttribute('href', '/nutrition/mensurations')
+      yield* play
+        .expect(HtmlLocator.role('link', { name: 'Protéines 12 jours de repas notés' }))
+        .toHaveAttribute('href', '/nutrition/proteines')
+      // Nothing of the gain's form out of one
+      yield* play.expect(Locator.text('Modifier la phase')).toBeAbsent()
+    })
+  )
+
+  test.effect.each([
+    {
+      of: 'noted by hand, its fat not measured',
+      weighIn: { ...scaled, source: 'INDEX_SCALE', body_fat_pct: null },
+      sheets: [{ day: '2025-12-28', waist: 77 }],
+      food: 1,
+      says: 'Dernière pesée9 décembrePoids 68,2 kgMensurations 1 mesure · 28 décembre 2025Protéines 1 jour de repas noté',
+    },
+    {
+      of: 'the only thing noted',
+      weighIn: scaled,
+      sheets: [],
+      food: 0,
+      says: 'Dernière pesée9 décembre · WithingsPoids 68,2 kgMasse grasse 18,5 %Mensurations Aucune mesureProtéines Aucun jour de repas noté',
+    },
+    {
+      of: 'none yet',
+      weighIn: null,
+      sheets: [LATEST],
+      food: 0,
+      says: 'Dernière peséeAucune pesée.Mensurations 8 mesures · 28 décembreProtéines Aucun jour de repas noté',
+    },
+  ])('says what there is: $of', ({ weighIn, sheets, food, says }) =>
+    Effect.gen(function* () {
+      const view = viewOf({
+        weighIns: dailyWeighIns(weighIn === null ? [] : [weighIn]),
+        food: eatenBefore(TODAY, food, 96),
+      })
+      const play = yield* pageOf(Effect.succeed(view), 90, measured(...sheets)).play
+      yield* play.expect(card).toHaveText(says)
+    })
+  )
+
+  test.effect('stays over measurements that do not load, which it says in their place', () =>
+    Effect.gen(function* () {
+      const play = yield* pageOf(
+        Effect.succeed(viewOf({ weighIns: dailyWeighIns([scaled]) })),
+        90,
+        Effect.fail(new Refused({ status: 500, message: 'The server could not answer.' }))
+      ).play
+      yield* play
+        .expect(card)
+        .toHaveText(
+          'Dernière pesée9 décembre · WithingsPoids 68,2 kgMasse grasse 18,5 %Les mensurations ne se chargent pas.Protéines Aucun jour de repas noté'
+        )
+      yield* play.expect(HtmlLocator.role('link', { name: /^Mensurations/u })).toBeAbsent()
+    })
+  )
+
+  test.effect('waits for the measurements alone', () =>
+    Effect.gen(function* () {
+      const play = yield* pageOf(
+        Effect.succeed(viewOf({ weighIns: dailyWeighIns([scaled]) })),
+        90,
+        Effect.never
+      ).play
+      yield* play.expect(card).toHaveText(/Masse grasse 18,5 %Mensurations Chargement…Protéines/u)
     })
   )
 })
