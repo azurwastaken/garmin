@@ -3,7 +3,7 @@ import { Array as Arr, Number as Num, Option, Order, pipe } from 'effect'
 import { addDays, daysBetween, earlierDay, laterDay, mondayOf, sundayBy } from '../days.ts'
 
 import type { Facts } from './facts.ts'
-import { byDay, doseOf, formOn, formsOf, meets, methodsOf, runOf, spansOf } from './goal.ts'
+import { byDay, doseOf, formOn, formsOf, meets, runOf, spansOf } from './goal.ts'
 import type { Action, Dose, Form, Goal, Measure, Method } from './goal.ts'
 
 // How well a method is followed, without I/O: the state of each day for each action (from the
@@ -252,6 +252,13 @@ export const weeksOf = (
   Arr.map(rowsOf(days), (row) =>
     weekOf(dueOf(perWeek, Arr.filter(row, isKnown).length, row.length), row)
   )
+
+// The last seven days of an action, today's included, as its card counts them
+export const lastDaysRow = ({
+  action,
+  days,
+}: Pick<ActionAdherence, 'action' | 'days'>): Option.Option<ShownWeek> =>
+  Arr.last(weeksOf(action.per_week, days))
 
 // A calendar week, Monday to Sunday: done, at most the times a week, so that no week makes up for
 // another; due over its days known, however few, and never under what was done; judged: at least half of
@@ -698,20 +705,22 @@ export const judgedOf = (goal: Goal, known: Known): Judged | null => {
   }
 }
 
-// How much a goal was given over some days in a unit, whatever its method was then
+// How much a goal was given over some days in a unit, each day by the method it followed then: the day one
+// takes the place of another is the new one's
 export const givenOver = (
-  { goal, known }: Judged,
+  { goal, known }: Read,
   days: ReadonlyArray<string>,
   unit: string
 ): number =>
   Num.sumAll(
-    Arr.flatMap(methodsOf(goal), (method) =>
-      Arr.flatMap(method.actions, (action) => {
+    Arr.flatMap(spansOf(goal), ({ method, until }) => {
+      const own = until === null ? days : Arr.filter(days, (day) => day <= until)
+      return Arr.flatMap(method.actions, (action) => {
         const dayOf = dayOn(formsOf(method, action), notedOf(goal.ticks, action.id), known)
-        return Arr.map(days, (day) => {
+        return Arr.map(own, (day) => {
           const { dose, amount } = dayOf(day)
           return dose?.unit === unit ? (amount ?? 0) : 0
         })
       })
-    )
+    })
   )
