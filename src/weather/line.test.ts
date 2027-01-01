@@ -106,6 +106,8 @@ describe('the line of the three hours to come', () => {
 
   test.for(Rec.keys(FINE))('leaves out %s alone once one of its hours is missing', (field) => {
     expect(said({ [field]: next(1, null, 1) })).toHaveLength(4)
+    // Zero is none missing: a dry day, no wind, 0 °C
+    expect(said({ [field]: next(0, 0, 0) })).toHaveLength(5)
   })
 
   test('leaves out what a call that failed would have said, then the whole line', () => {

@@ -61,6 +61,7 @@ const cases: ReadonlyArray<readonly [string, Partial<Situation>, Outing['kind'] 
   ['on holiday', away('holiday'), none],
   ['the day of a race', { races: [race(DAY)] }, none],
   ['the eve of a race', { races: [race('2026-12-08')] }, 'run'],
+  ['three in the afternoon', { clock: '15:00' }, 'run'],
   ['half past seven in the evening', { clock: '19:30' }, 'run'],
   ['too late for today', { clock: '21:30' }, none],
   ['after midnight', { clock: '01:30' }, none],

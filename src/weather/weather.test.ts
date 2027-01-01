@@ -186,7 +186,8 @@ describe('the weather asked of Open-Meteo', () => {
         const { reading, told, started } = yield* world
         yield* Effect.gen(function* () {
           yield* set(BERLIN)
-          told.answer = (url) => (isAir(url) ? answer : good(url))
+          // The other takes nearly all of its second
+          told.answer = (url) => (isAir(url) ? answer : { ...good(url), after: '900 millis' })
           const reader = yield* reading
           yield* TestClock.adjust('1 second')
           assert.deepStrictEqual(yield* Fiber.join(reader), Arr.take(WHOLE, 4))
