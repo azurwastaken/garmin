@@ -171,10 +171,15 @@ describe('the coach’s messages', () => {
       yield* play.click(button('Confirmer mardi'))
       yield* TestClock.adjust('2 seconds')
       yield* play.expect(HtmlLocator.role('alert')).toHaveText(refuses)
+      yield* play.expect(button('Confirmer mardi')).toBeFocused()
+      yield* play.click(button('Confirmer mardi'))
+      yield* TestClock.adjust('2 seconds')
+      const move = { schedule_id: 31, name: 'Seuil', from: DAY, to: MORROW }
+      assert.deepStrictEqual(called, [move, move])
       yield* play.click(cross)
       yield* TestClock.adjust('2 seconds')
       yield* play.expect(HtmlLocator.role('alert')).toHaveText(refuses)
-      assert.lengthOf(called, 2)
+      assert.deepStrictEqual(called[2], { reason: 'morning' })
       // Five minutes later the evening's has come in its place
       nowHas([evening])
       yield* TestClock.adjust('5 minutes')
