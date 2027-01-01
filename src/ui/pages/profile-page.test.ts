@@ -668,11 +668,15 @@ describe('À mon sujet', () => {
     }).pipe(Effect.scoped)
   )
 
-  test.effect('says that it does not load, under its title and its tabs', () => {
-    const Profile = () => Effect.fail(new Refused({ status: 500, message: 'Indisponible.' }))
+  test.effect('has its title and its tabs while it loads, and when it does not', () => {
+    const Profile = () =>
+      Effect.delay(Effect.fail(new Refused({ status: 500, message: 'Indisponible.' })), '1 second')
     return Effect.gen(function* () {
       const play = yield* open
+      yield* play.expect(main).toHaveText(/^Mémoire.*Rappels.*À mon sujet.*Chargement…$/su)
+      yield* TestClock.adjust('1 second')
       yield* play.expect(alert).toHaveText('Ce que le coach sait de toi ne se charge pas.')
+      yield* play.expect(main).toHaveText(/^Mémoire.*Rappels.*À mon sujet.*Ce que le coach sait/su)
       yield* play.expect(heading('Mémoire')).toExist()
       yield* play.expect(inMain(link('Rappels'))).toHaveAttribute('href', '/memoire')
       yield* play.expect(inMain(link('À mon sujet'))).toHaveAttribute('aria-current', 'page')
