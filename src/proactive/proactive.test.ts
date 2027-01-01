@@ -500,7 +500,7 @@ describe('by a browser’s notifications', () => {
       yield* coach.pushKey
       yield* coach.addDevice((yield* browserAt('https://relay.example/phone')).device)
       yield* coach.save(chosen(PUSH))
-      yield* Effect.forEach(['20:04', '20:19', '21:04'], (clock) =>
+      yield* Effect.forEach(['20:04', '21:03', '21:05'], (clock) =>
         // As if nothing had been said yet
         Effect.andThen(written('log', '[]'), looksAt(clock))
       )
