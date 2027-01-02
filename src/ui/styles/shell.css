@@ -455,7 +455,7 @@ html:has(.shell) {
     transition: visibility 0s 0.4s;
   }
   body:has(
-      input:not([type='checkbox'], [type='radio'], [type='range']):focus,
+      input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']):focus,
       textarea:focus,
       select:focus
     )

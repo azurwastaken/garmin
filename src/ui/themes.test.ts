@@ -1584,7 +1584,7 @@ layer(Project.layer)((test) => {
           ])
           // Whatever field brings the keyboard up: a text input, a text area, a list
           for (const field of [
-            "input:not([type='checkbox'], [type='radio'], [type='range']):focus",
+            "input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']):focus",
             'textarea:focus',
             'select:focus',
           ]) {

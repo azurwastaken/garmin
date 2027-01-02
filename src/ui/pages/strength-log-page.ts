@@ -230,7 +230,7 @@ const Question = (h: H, { imported }: StrengthView, stage: Stage) => {
       .children(
         FromHevy(h),
         refused !== null && Note(h, 'circle-alert', refused.why, true),
-        h.h2(`Retirer ${all} ${imported > 1 ? 'importées' : 'importée'} de Hevy\u00A0?`),
+        h.h2(`Retirer ${all} ${imported > 1 ? 'importées' : 'importée'} de\u00A0Hevy\u00A0?`),
         h.p.class('dose-text').children('Les séances notées ici resteront dans ton carnet.'),
         h.div.class('gym-actions').children(
           h.button
@@ -258,7 +258,7 @@ const Unsure = (h: H, session: Row | null, today: string) => [
         ? FromHevy(h)
         : h.p.class('kicker').children(Icon(h, iconOf(session.hevy), 16), nameOf(session, today)),
       h.div
-        .class('gym-tight')
+        .class('gym-card')
         .attr('role', 'alert')
         .children(
           h.h2(`${session === null ? 'Retrait non confirmé' : 'Suppression non confirmée'}.`),
@@ -391,7 +391,7 @@ export const StrengthLogPage = Html.component({
       // There from the start, for what is said in it to be read out
       h.p
         .key('said')
-        .class(gone === null ? 'sr-only' : 'status')
+        .class(gone === null ? 'sr-only' : 'status renfo-said')
         .attr('role', 'status')
         .children(gone !== null && [Icon(h, 'circle-check', 18), goneWords(gone)]),
       lastRead(h, strength, 'Le carnet ne se charge pas.', (view) => {

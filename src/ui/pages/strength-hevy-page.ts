@@ -271,7 +271,7 @@ const Preview = (h: H, stage: Previewed) => {
     }),
     h.div
       .key('preview')
-      .class('with-pane gym-pair')
+      .class('gym-pair')
       .children(
         h.section
           .class('card gym-card')
@@ -293,12 +293,6 @@ const Preview = (h: H, stage: Previewed) => {
           ),
         h.div.class('pane').children(
           h.section.class('card gym-card').children(
-            // There from the start, for what is said in it to be read out
-            h.p
-              .key('said')
-              .class('sr-only')
-              .attr('role', 'status')
-              .children(pending && 'Import en cours.'),
             ...(isEmpty
               ? [
                   h.div
@@ -315,7 +309,13 @@ const Preview = (h: H, stage: Previewed) => {
               : [...Ready(h, stage), ...why]),
             !(isEmpty && left === null) &&
               h.p.class('sub').children('Les échauffements et le cardio ne sont pas repris.'),
-            Back(h, 'Changer de fichier', HevyPageMessage.ClickedBack({ to: FILE }), pending)
+            Back(h, 'Changer de fichier', HevyPageMessage.ClickedBack({ to: FILE }), pending),
+            // There from the start, for what is said in it to be read out
+            h.p
+              .key('said')
+              .class('sr-only')
+              .attr('role', 'status')
+              .children(pending && 'Import en cours.')
           )
         )
       ),
@@ -420,7 +420,7 @@ const Duplicates = (h: H, { today, noted }: HevyPreview) => {
             .children(
               h.span.class('dose-emblem').children(Icon(h, 'calendar-check', 20)),
               h.div.children(
-                h.h2.class('dose-name').children(withYear(shortDate, day, today)),
+                h.strong.class('dose-name').children(withYear(shortDate, day, today)),
                 h.span(`${title} · ${plural(exercises, 'exercice')}`)
               )
             )

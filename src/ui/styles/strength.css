@@ -324,6 +324,11 @@ p.renfo-warn {
 .renfo-said {
   margin-bottom: 16px;
 }
+@media (min-width: 1100px) {
+  .renfo-said {
+    margin-bottom: 24px;
+  }
+}
 .renfo-empty {
   margin-top: 16px;
 }

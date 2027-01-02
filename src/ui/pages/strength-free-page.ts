@@ -315,7 +315,7 @@ const Session = (h: H, stage: Stage) => {
     }),
     h.div
       .key('session')
-      .class('with-pane gym-pair')
+      .class('gym-pair')
       .children(
         Holds(
           h,
@@ -411,7 +411,7 @@ const Sets = (h: H, choice: Choice, stage: Stage) => {
     PageHead(h, { at: choice.id, title: choice.name, lead: TITLE }),
     h.div
       .key('sets')
-      .class(draft === null ? 'gym-slim' : 'with-pane gym-pair')
+      .class(draft === null ? 'gym-slim' : 'gym-pair')
       .children(
         h.section.class('card').children(
           h.form

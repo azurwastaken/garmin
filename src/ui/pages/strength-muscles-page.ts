@@ -66,7 +66,7 @@ export const StrengthMusclesPage = Html.component({
         }),
         h.div
           .key('sets')
-          .class('with-pane gym-pair')
+          .class('gym-pair')
           .children(
             Bars(h, sets),
             h.div
