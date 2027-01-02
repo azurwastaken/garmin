@@ -15,6 +15,7 @@ import { addDays, parisWall } from '../src/days.ts'
 import { Database } from '../src/db.ts'
 import { runMain } from '../src/main.ts'
 import type { Thing } from '../src/memory/thing.ts'
+import type { SayAnswer } from '../src/say/said.ts'
 import { logPath } from '../src/strength/log.ts'
 import type { SessionLog } from '../src/strength/log.ts'
 
@@ -76,11 +77,14 @@ const remembered = (today: string) => {
   ])
 }
 
-const ANSWER = {
+// Typed by what the app reads: a field added there is asked for here
+const ANSWER: SayAnswer = {
   meals: [],
   coffees: [],
   notes: [],
   statuses: [],
+  goals: [],
+  values: [],
   things: [],
   answer: 'Oui, en facile.',
 }
