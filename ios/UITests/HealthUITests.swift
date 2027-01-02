@@ -70,7 +70,7 @@ import XCTest
   private func confirm() {
     site.links["Sport"].tap()
     there(site.links["Renfo"]).tap()
-    there(site.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Historique'")).firstMatch).tap()
+    there(site.links.matching(NSPredicate(format: "label BEGINSWITH 'Carnet'")).firstMatch).tap()
     let delete = there(site.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Supprimer la séance'")).firstMatch)
     delete.tap()
     // It has no title to be found by
