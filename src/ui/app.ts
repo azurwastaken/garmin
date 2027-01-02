@@ -7,7 +7,7 @@ import { DEFAULT_THEME } from '../features.ts'
 import type { SettingsJson, Theme } from '../features.ts'
 
 import { Icon } from './kit/icons.ts'
-import { Arrive } from './leave.ts'
+import { Arrive, Leave, Onward } from './leave.ts'
 import { GetLight } from './light.ts'
 import { FactFormsLayer } from './memory/done-form.ts'
 import { iconOf, pageColorOf, placeOf, placesOf, SETTINGS } from './nav.ts'
@@ -51,9 +51,14 @@ import { SettingsPage } from './pages/settings-page.ts'
 import { SetupPage } from './pages/setup-page.ts'
 import { SleepPage } from './pages/sleep-page.ts'
 import { StrengthExercisesPage } from './pages/strength-exercises-page.ts'
+import { StrengthFreePage } from './pages/strength-free-page.ts'
+import { StrengthHevyPage } from './pages/strength-hevy-page.ts'
+import { StrengthLogPage } from './pages/strength-log-page.ts'
 import { StrengthMovesPage } from './pages/strength-moves-page.ts'
+import { StrengthMusclesPage } from './pages/strength-muscles-page.ts'
 import { StrengthPage } from './pages/strength-page.ts'
 import { StrengthSessionPage } from './pages/strength-session-page.ts'
+import { StrengthWeeklyPage } from './pages/strength-weekly-page.ts'
 import { WeekPage } from './pages/week-page.ts'
 import { PagesLayer, prepare } from './prepare.ts'
 import { GetSettings } from './queries/get-settings.ts'
@@ -286,8 +291,15 @@ const AppNoDeps = Html.component({
             Analyses: (route) => AnalysesPage(h, { key, props: { route } }),
             Body: (route) => BodyPage(h, { key, props: { route } }),
             Blood: (route) => BloodPage(h, { key, props: { route } }),
-            Strength: (route) => StrengthPage(h, { key, props: { route } }),
+            // By what was just changed too: said of that entry alone
+            Strength: (route) =>
+              StrengthPage(h, { key: `${key} ${route.search.said ?? ''}`, props: { route } }),
             StrengthSession: (route) => StrengthSessionPage(h, { key, props: { route } }),
+            StrengthFree: (route) => StrengthFreePage(h, { key, props: { route } }),
+            StrengthWeekly: (route) => StrengthWeeklyPage(h, { key, props: { route } }),
+            StrengthMuscles: () => StrengthMusclesPage(h, { key }),
+            StrengthLog: (route) => StrengthLogPage(h, { key, props: { route } }),
+            StrengthHevy: (route) => StrengthHevyPage(h, { key, props: { route } }),
             StrengthExercises: () => StrengthExercisesPage(h, { key }),
             StrengthMoves: (route) => StrengthMovesPage(h, { key, props: { route } }),
             // By what was just done too: said of that entry alone
@@ -379,6 +391,9 @@ const AppNoDeps = Html.component({
   },
 })
 
+// The moves from page to page and between the steps of one
+const Moves = Layer.mergeAll(Arrive.layer, Leave.layer, Onward.layer)
+
 export const App = AppNoDeps.pipe(
-  Component.provide(Layer.mergeAll(FactFormsLayer, GetLight.layer, PagesLayer, Arrive.layer))
+  Component.provide(Layer.mergeAll(FactFormsLayer, GetLight.layer, PagesLayer, Moves))
 )

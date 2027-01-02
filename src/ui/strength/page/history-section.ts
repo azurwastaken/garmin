@@ -1,69 +1,22 @@
-import { Array as Arr, String as Str, pipe } from 'effect'
+import { Array as Arr } from 'effect'
 import type { Html } from 'effect/ui/html'
 
-import { dayLabel, fmt, longDay, unbroken } from '../../../format.ts'
+import { fmt, longDay, unbroken } from '../../../format.ts'
 import type { LastSession } from '../../../strength/history.ts'
-import type { LoggedView, StrengthView } from '../../../strength/strength.ts'
+import type { StrengthView } from '../../../strength/strength.ts'
 import { StackedColumns } from '../../charts/stacked-columns.ts'
-import { Icon } from '../../kit/icons.ts'
-import { watchSetSaid } from '../words.ts'
 
-// The sessions done, folded: a week's count against the target over twelve weeks, the watch's last
-// session in full, the logbook of the sessions followed here, each removable
+import { plannedWords } from './words.ts'
 
-// What the page holds of a session being removed from the logbook
-export interface LogbookState<M> {
-  // The session whose removal is under way, by its time
-  readonly busy: string | null
-  readonly failed: boolean
-  readonly onDelete: (time: string) => M | undefined
-}
-
-const Logbook = <M>(h: Html.H<M>, logged: ReadonlyArray<LoggedView>, state: LogbookState<M>) =>
-  h.div.class('renfo-logbook').children(
-    h.h3('Carnet'),
-    h.p.class('note').children('Les séances suivies ici, série par série.'),
-    h.ul.class('lines').children(
-      Arr.map(logged, (session) =>
-        h.li.key(session.time).children(
-          h.div.class('line-main').children(
-            h.strong(`${Str.capitalize(dayLabel(session.day))}, ${session.title}`),
-            h.small(
-              `${fmt(session.minutes)} min${session.volume_kg > 0 ? ` · ${fmt(session.volume_kg)} kg soulevés` : ''}`
-            ),
-            // A fixed list: an exercise may come back later in the session
-            h.ul
-              .class('renfo-sets')
-              .children(
-                Arr.map(session.exercises, (exercise) =>
-                  h.li(
-                    h.span(exercise.name),
-                    ' ',
-                    h.span.class('muted').children(unbroken(exercise.summary))
-                  )
-                )
-              )
-          ),
-          h.button
-            .attr('type', 'button')
-            .class('icon-button')
-            .on('click', () => state.onDelete(session.time))
-            .disabled(state.busy === session.time)
-            .attr('aria-label', `Supprimer la séance du ${dayLabel(session.day)}`)
-            .children(Icon(h, 'trash-2', 18))
-        )
-      )
-    ),
-    state.failed &&
-      h.p
-        .class('error')
-        .attr('role', 'alert')
-        .children('La séance n’a pas été supprimée, réessaie.')
-  )
+// The sessions done, folded: a week's count against the target over twelve weeks, the last session in
+// full. Those noted here have a page of their own (pages/strength-log-page.ts)
 
 const LastWatch = <M>(h: Html.H<M>, last: LastSession) =>
   h.div.class('renfo-last').children(
-    h.h3(`Dernière séance sur la montre, ${longDay(last.activity.day)}`),
+    // A session of the logbook has no activity of the watch's
+    h.h3(
+      `Dernière séance${last.activity.id > 0 ? ' sur la montre' : ''}, ${longDay(last.activity.day)}`
+    ),
     h.p
       .class('note')
       .children(
@@ -75,36 +28,22 @@ const LastWatch = <M>(h: Html.H<M>, last: LastSession) =>
     h.ul.class('lines').children(
       Arr.map(last.exercises, (exercise) =>
         // Its sets under its name, every row alike whatever their number
-        h.li(
-          h.span
-            .class('line-main')
-            .children(
-              exercise.name,
-              h.small(pipe(exercise.sets, Arr.map(watchSetSaid), Arr.join(' · ')))
-            )
-        )
+        h.li(h.span.class('line-main').children(exercise.name, h.small(unbroken(exercise.summary))))
       )
     )
   )
 
-export const HistorySection = <M>(
-  h: Html.H<M>,
-  options: { readonly view: StrengthView; readonly logbook: LogbookState<M> }
-) => {
-  const { view } = options
+export const HistorySection = <M>(h: Html.H<M>, view: StrengthView) => {
   const { history } = view
   if (history.total === 0 && view.logged.length === 0) {
     return null
   }
-  const weeksTitle = `Séances par semaine, objectif ${history.target}`
+  const done = history.weeks.at(-1)?.sessions ?? 0
+  const weeksTitle = `Séances par semaine, ${fmt(done)} sur ${plannedWords(history.target)} cette semaine`
   return h.details.class('renfo-fold').children(
     h.summary.children(
       h.h2('Historique'),
-      h.span
-        .class('muted')
-        .children(
-          `${fmt(history.weeks.length)} semaines${view.logged.length > 0 ? ' et le carnet' : ''}`
-        )
+      h.span.class('muted').children(`${fmt(history.weeks.length)} semaines`)
     ),
     h.div.class('renfo-weeks').children(
       h.h3(weeksTitle),
@@ -119,7 +58,6 @@ export const HistorySection = <M>(
         },
       })
     ),
-    view.logged.length > 0 && Logbook(h, view.logged, options.logbook),
     history.last !== null && LastWatch(h, history.last)
   )
 }

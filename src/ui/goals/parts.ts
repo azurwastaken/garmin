@@ -11,7 +11,13 @@ import type { Shortened } from './words.ts'
 // The small parts the goals' components share (styles/dose.css).
 
 // Held while a write is under way, yet able to take the focus
-export const held = (pending: boolean) => (pending ? 'true' : undefined)
+export const held = (pending: boolean): 'true' | undefined => (pending ? 'true' : undefined)
+// The same of a link: one that leads nowhere meanwhile, and still says what it is
+export const linkTo = (href: string, pending: boolean) => ({
+  href: pending ? undefined : href,
+  role: pending ? ('link' as const) : undefined,
+  'aria-disabled': held(pending),
+})
 
 // The same words twice are read once: a space more makes them others
 export const anew = (was: string | undefined, words: string) =>

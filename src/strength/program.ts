@@ -1,9 +1,10 @@
-import { Schema, Array as Arr, Option, pipe, String as Str } from 'effect'
+import { Schema, Array as Arr, Equal, Option, pipe, String as Str } from 'effect'
 
 import { EXERCISES } from '../garmin/workout-builder.ts'
 
 import { EQUIPMENT, equipmentOf } from './loads.ts'
 import type { Equipment } from './loads.ts'
+import { workedOf } from './muscles.ts'
 import { MODEL_MUSCLES_AND_TENDONS } from './structures.ts'
 
 // The strength programme agreed with the coach, without I/O: data/strength/program.json (the
@@ -61,7 +62,7 @@ const GarminKeyJson = Schema.Struct({
       `${key.category}/${key.exercise_name} : pas dans le catalogue Garmin (find_exercises)`
   )
 )
-export type GarminKey = typeof GarminKeyJson.Type
+type GarminKey = typeof GarminKeyJson.Type
 
 // One phase's dose: sets of reps or of seconds (exactly one), the tempo, the load in words
 const DoseJson = Schema.Struct({
@@ -174,7 +175,7 @@ export type Session = typeof SessionJson.Type
 
 export const StrengthProgramJson = Schema.Struct({
   agreed: Day.annotate({ description: 'The day it was agreed, YYYY-MM-DD' }),
-  sessions_per_week: IntBetween(1, 4),
+  sessions_per_week: IntBetween(1, 6),
   min_hours_apart: IntBetween(24, 96),
   pain_rule: Schema.Struct({
     threshold: IntBetween(1, 10).annotate({ description: 'A pain this high (0-10) or more' }),
@@ -183,7 +184,7 @@ export const StrengthProgramJson = Schema.Struct({
   phases: Schema.Array(PhaseJson).annotate({
     description: 'In date order, never overlapping; a day in none has no session (a recovery week)',
   }),
-  sessions: Schema.Array(SessionJson).check(Schema.isMinLength(1), Schema.isMaxLength(4)),
+  sessions: Schema.Array(SessionJson).check(Schema.isMinLength(1), Schema.isMaxLength(6)),
   exercises: Schema.Array(ExerciseJson).check(Schema.isMinLength(1), Schema.isMaxLength(40)),
 }).check(Schema.makeFilter(programMismatch))
 export type StrengthProgram = typeof StrengthProgramJson.Type
@@ -635,9 +636,44 @@ export const DEFAULT_PROGRAM: StrengthProgram = {
 
 // --- Reading it
 
-// The days at least between two strength sessions: min_hours_apart, rounded up to whole days
-export const daysApart = (program: Pick<StrengthProgram, 'min_hours_apart'>) =>
-  Math.ceil(program.min_hours_apart / 24)
+// The days at least between two strength sessions: min_hours_apart protects a muscle, so two
+// sessions k places apart in the cycle that share a group they work first ask for it over the k gaps
+// between them
+export const daysApart = (
+  program: Pick<StrengthProgram, 'exercises' | 'min_hours_apart' | 'sessions'>
+) => {
+  const rest = Math.ceil(program.min_hours_apart / 24)
+  const cycle = Arr.map(
+    program.sessions,
+    ({ exercises }) =>
+      new Set(
+        Arr.flatMap(program.exercises, (exercise) =>
+          exercises.includes(exercise.id) ? workedOf(exercise).main : []
+        )
+      )
+  )
+  const gaps = Arr.flatMap(cycle, (one, at) =>
+    Arr.makeBy(cycle.length, (index) => {
+      const other = cycle[(at + index + 1) % cycle.length]
+      return other === undefined || one.isDisjointFrom(other) ? 1 : Math.ceil(rest / (index + 1))
+    })
+  )
+  return Math.max(1, ...gaps)
+}
+
+// The default one, whatever the number of sessions a week: that is chosen on a page, the rest agreed
+// with Claude
+export const isDefault = (program: StrengthProgram) =>
+  Equal.equals(
+    { ...program, sessions_per_week: DEFAULT_PROGRAM.sessions_per_week },
+    DEFAULT_PROGRAM
+  )
+
+// What each week can hold of the sessions asked: Sunday's refuses the Monday after, hence 6 days and
+// not 7
+export const weeklyTarget = (
+  program: Pick<StrengthProgram, 'exercises' | 'min_hours_apart' | 'sessions' | 'sessions_per_week'>
+) => Math.min(program.sessions_per_week, Math.ceil(6 / daysApart(program)))
 
 // The phase `day` falls in, null outside every phase (a recovery week)
 export const phaseOn = (phases: ReadonlyArray<Phase>, day: string): Phase | null =>
@@ -678,10 +714,14 @@ export interface SessionPlan {
 }
 
 // An exercise's dose for a phase: its own for that phase, else the base one
-const doseFor = (exercise: Exercise, phase: Phase): Dose =>
+const doseFor = (exercise: Exercise, phase: Pick<Phase, 'doses'>): Dose =>
   phase.doses === 'base' ? exercise.dose : (exercise.by_phase?.[phase.doses] ?? exercise.dose)
 
-const prescribe = (exercise: Exercise, phase: Phase, variant: Variant): Prescribed => {
+export const prescribe = (
+  exercise: Exercise,
+  phase: Pick<Phase, 'doses' | 'volume'>,
+  variant: Variant
+): Prescribed => {
   const dose = doseFor(exercise, phase)
   const home = variant === 'maison' ? exercise.maison : null
   const load = home?.load ?? dose.load

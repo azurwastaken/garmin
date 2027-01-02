@@ -1,5 +1,6 @@
 import { Option, Schema, Record as Rec, Array as Arr, Number as Num } from 'effect'
 
+import { Json } from '../../api/rpcs.ts'
 import { instantOf, InstantSchema } from '../../caffeine/intake.ts'
 import { EFFORTS, nextSetKg } from '../../strength/loads.ts'
 import type { LoggedSet } from '../../strength/log.ts'
@@ -7,6 +8,8 @@ import { recordsOf } from '../../strength/pr.ts'
 import type { SetRecord } from '../../strength/pr.ts'
 import type { Step } from '../../strength/steps.ts'
 import type { RunExercise, SessionRun } from '../../strength/strength.ts'
+
+import { asRun } from './replace.ts'
 
 // A session's run in the player, without I/O: where it is (the step, working or resting), what
 // was typed for each set, the load of each exercise as it moves set by set. Every move is a
@@ -37,6 +40,10 @@ export const Run = Schema.Struct({
   // The working load of each exercise, moved set by set
   kg: Schema.Record(Schema.String, Schema.NullOr(Schema.Finite)),
   note: Schema.String,
+  // The exercises done in the place of others, in the order they were taken (replace.ts)
+  replaced: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ steps: Schema.Array(Schema.String), by: Json<RunExercise>() }))
+  ),
 })
 export type Run = typeof Run.Type
 
@@ -66,7 +73,9 @@ const encodeRun = Schema.encodeOption(RunJson)
 export const restored = (stored: string | null, session: SessionRun): Run =>
   Option.fromNullishOr(stored).pipe(
     Option.flatMap(decodeRun),
-    Option.filter((run) => run.key === keyOf(session) && run.index < session.steps.length),
+    Option.filter(
+      (run) => run.key === keyOf(session) && run.index < asRun(session, run).steps.length
+    ),
     Option.getOrElse(() => fresh(session))
   )
 

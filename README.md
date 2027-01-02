@@ -447,19 +447,20 @@ read)
 **Your strength training** (the programme in `data/strength/program.json`, read on each call)
 
 - `strength_program`, `set_strength_program`: the programme agreed with Claude, sent whole: two
-  sessions a week 48 h apart, the phases tied to the races (base, the marathon build, the taper
+  sessions a week (six at most), 48 h apart when they work the same muscles, the phases tied to the races (base, the marathon build, the taper
   halving the sets, Mont-Blanc's eccentric work), each exercise's doses (sets, reps or seconds,
   tempo, load cue), its Garmin catalog key (exact, or the closest one, the real exercise named in
   the step's note), its muscles as the anatomy model's structures (checked against the model),
   its regression and a home variant, and optionally what the load is on and the first load as a
   share of the body weight. Without the file, the runner's programme of 2026-11-24.
-- `strength_history`: the sessions per week against the target, each exercise's progression
+- `strength_history`: the sessions per week against the target (what a week can hold of those
+  asked), this week's sets by muscle, each exercise's progression
   (top load, Epley's estimated 1RM, volume, seconds held), the last session's sets, and the
-  logbook's last sessions: the watch's sets and the ones typed in the web app's session player,
-  the player's winning on the same day.
+  logbook's last sessions: the watch's sets and the ones noted in the web app (its session player,
+  a free session), which win on the same day. A set done a side at a time counts once.
 - `schedule_strength`: a week's sessions placed around its runs (never on a day an illness or an
   injury covers, never the day before a quality session or a long run, best right after the
-  quality session, 48 h apart), the pain rule (a
+  quality session, 48 h apart when they work the same muscles), the pain rule (a
   structure pinned at 3/10 or more in 14 days regresses the exercise that loads it), then pushed
   to the Garmin calendar through `create_workout`. Its dry run calls nothing on Garmin.
 
@@ -680,8 +681,9 @@ GarminWorkouts.use((workouts) => workouts.library({ limit: 10 })).pipe(
 | `races/<slug>.gpx`, `.json`, `.plan.json`  | a race's course, its facts, its plan (read on each request, not in SQL)                 | `add_race`              |
 | `nutrition/plan.json`                      | the nutrition plan (read on each request, not in SQL)                                   | the MCP                 |
 | `measurements.json`                        | the body's measurements (read on each request, not in SQL)                              | `/nutrition`, the MCP   |
-| `strength/program.json`                    | the strength programme (read on each request, not in SQL)                               | the MCP                 |
-| `strength/log/YYYY/<instant>.json`         | one session followed in the session player: each set's reps, kg, seconds, feel          | the web app             |
+| `strength/program.json`                    | the strength programme (read on each request, not in SQL)                               | the MCP, the web app    |
+| `strength/log/YYYY/<instant>.json`         | one session of the player, or a free one: each set's reps, kg, seconds, feel            | the web app             |
+| `strength/hevy.json`                       | the sessions brought from Hevy, in the one file, taken back whole                       | the web app             |
 | `strength/machines.json`                   | each machine's settings (seat, pin) and load step (not in SQL)                          | the web app             |
 | `demos/<CATEGORY>/<EXERCISE>/`             | an exercise's animation from Garmin's catalog: its clips and stills, served at `/demo`  | the app                 |
 | `nutrition/supplements.json`               | the supplements taken (read on each request, not in SQL)                                | the MCP                 |
@@ -718,9 +720,11 @@ Tables and views:
   stride's four measures), `WITHOUT ROWID`.
 - `strength_sets`: a strength session's active sets in order: the exercise as Garmin's catalog
   keys, reps, weight, duration; Garmin Connect's (as corrected there) over the FIT file's.
-- `strength_log`: the sets of the sessions followed in the web app's session player, one file a
-  session in `data/strength/log/`: the exercise, the set and side, reps, kg (each hand's for
-  dumbbells), seconds, how it felt (easy, right, hard), and what was advised.
+- `strength_log`: the sets of the sessions noted in the web app (its session player, a free
+  session), one file a session in `data/strength/log/`, and of those brought from Hevy
+  (`data/strength/hevy.json`): the exercise really done, the set and side,
+  reps, kg (each hand's for dumbbells), seconds, how it felt (easy, right, hard), and what was
+  advised.
 - `daily`: one row per day.
   - Recovery: sleep (times, stages, score), overnight HRV and its status, resting HR, body
     battery.
@@ -855,12 +859,14 @@ src/
                         the sets from Connect and FIT (sets.ts), the history (history.ts), the
                         pain rule (pain.ts), a session as a workout (workout.ts), the next loads
                         (loads.ts), the home sessions with a chair (home.ts), a session as the
-                        player's steps (steps.ts), the logbook's files and rows (log.ts), the
+                        player's steps (steps.ts), the logbook's files and rows (log.ts), every
+                        movement once and what can stand in for it (catalogue.ts), the muscle
+                        groups (muscles.ts), a Hevy export read and its names tied (hevy.ts), the
                         exercises' demonstrations (demos.ts, animated.ts, studio-types.ts,
                         studio-moves.ts), all without I/O; strength.ts (the programme's file, the
-                        week, the page's view, the player's session), logbook.ts (the logbook's
-                        and machines' files), demo-media.ts (the animations fetched from Garmin
-                        and kept)
+                        week, the page's view, the player's session), logbook.ts (the logbook's and
+                        machines' files), import-hevy.ts (an export looked at, then added),
+                        demo-media.ts (the animations fetched from Garmin and kept)
   anatomy/              the body map's model: its catalog, search and checks (catalog.ts), the
                         files in DATA_DIR/anatomy served read-only (anatomy.ts)
 ```
@@ -1024,6 +1030,25 @@ folded.
     − and +, how it felt (easy, right, hard), the rest counted down with three beeps and the next
     set under it; per side, left then right. The load moves set by set with the last one, the
     screen stays on, a reload resumes the session; the end goes to the logbook, with a note.
+  - A machine taken, or at home any exercise: another of the same muscles, done with what is there,
+    stands in for the sets left of that session, at its own load; first the ones done before, never
+    one that loads what hurts. The programme does not change.
+  - `/renfo/programme`: how many sessions a week, one to six, the rest of the programme as it is.
+    Two sessions keep their 48 h when they work the same muscles first; what a week cannot hold is
+    said.
+  - `/renfo/muscles`: the week's sets by muscle, one for a muscle an exercise works first, a half for
+    one it works too, easy sets left out.
+  - `/renfo/libre`, a free session: an exercise after another, from the programme's and the
+    library's, each with its sets, reps or seconds and load, filled from its last time; kept in the
+    browser until it ends, then in the logbook.
+  - `/renfo/carnet`, the logbook: its last sessions, each of which can go, and the ones brought from
+    Hevy, taken back together.
+  - `/renfo/hevy`, what you lifted in [Hevy](https://www.hevyapp.com): its CSV export (in Hevy:
+    Profil, Réglages, Exporter et importer, Exporter les séances), ten megabytes at most, read by
+    your server alone. First a look at what it holds, nothing written: the sessions to add, the days
+    the logbook already has (left as they are), the names it does not know, each to tie to an
+    exercise or to keep. Then the whole of it at once, or nothing. A row is a set, a dumbbell's
+    weight one hand's; warm-ups and cardio stay out.
   - Each exercise shown done in 3D: Garmin Connect's animation whenever Garmin has the movement (a
     3D model, five angles to choose from, looping without sound), a close variant with a note under
     it of what to do differently (dumbbells for the bar, the chair, one leg, the knee bent); else,
@@ -1049,12 +1074,14 @@ folded.
     [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (`strength/movekit.json`, a selection
     of its fields, rewritten by `scripts/movekit.mjs <release tag>`). Its videos are not under that
     licence: the app embeds and keeps none, and links to the page that plays each. 80 exercises are
-    shown in the app too, by the same movement's Garmin animation or mannequin.
+    shown in the app too, by the same movement's Garmin animation or mannequin. The same data name
+    what stands in for an exercise in the player, what a free session notes and what Hevy's names are
+    tied to.
   - The next load of each exercise, by double progression: every set at the reps without a hard
     one, one step up (a bar's 2.5 kg, a dumbbell's 2, a machine's 5 or its own step); a set two
     reps short, one step down; else the same. New reps are carried by the estimated 1RM and the
-    cue's reps in reserve; a first time starts from the cue's kg, else a share of the body weight,
-    else a test set. The pain rule holds a step up. Each machine keeps its settings (seat, pin).
+    cue's reps in reserve; a first time, or one after 90 days, starts from the cue's kg, else a share
+    of the body weight, else a test set. The pain rule holds a step up. Each machine keeps its settings (seat, pin).
   - At home, with nothing but a chair: legs (the tendon-friendly session A, a wall sit for the
     knee), hips and core, a 20-minute circuit, upper body, and a quarter of an hour of mobility,
     each guided the same way and logged.

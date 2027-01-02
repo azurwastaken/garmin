@@ -4,6 +4,7 @@ import type { Locator } from 'effect/ui/testing'
 import { WebRpcs } from '../api/rpcs.ts'
 import type { Refused } from '../api/rpcs.ts'
 
+import { GetCatalog } from './catalog.ts'
 import { PATHS } from './kit/icons.ts'
 import { PagesLayer } from './prepare.ts'
 import { Api } from './rpc.ts'
@@ -33,7 +34,11 @@ export const apiOf = (calls: {
   ) => Effect.Effect<Effect.Success<ReturnType<Calls[Tag]>>, Effect.Error<ReturnType<Calls[Tag]>>>
 }) =>
   Layer.provideMerge(
-    PagesLayer,
+    // Without the anatomy model: what is read over the network answers when it can
+    Layer.merge(
+      PagesLayer,
+      GetCatalog.toLayer(() => Effect.succeed(null))
+    ),
     Layer.succeed(
       Api,
       new Proxy(

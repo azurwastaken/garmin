@@ -1895,7 +1895,7 @@ const strengthProgram = tool(
     name: 'strength_program',
     title: 'Read the strength programme',
     description:
-      "The strength programme agreed with the user (data/strength/program.json), and saved: false when it is the default: sessions a week and hours apart, the pain rule, the phases tied to the races, the sessions, and each exercise's doses, Garmin key, muscles, regression and home variant. The fields: guide strength.",
+      "The strength programme agreed with the user (data/strength/program.json), and saved: false when it is the default, whatever its sessions a week (the web app changes that number alone): sessions a week and hours apart, the pain rule, the phases tied to the races, the sessions, and each exercise's doses, Garmin key, muscles, regression and home variant. The fields: guide strength.",
     method: 'GET',
     path: '/strength/program',
     tags: ['strength'],
@@ -1913,7 +1913,7 @@ const setStrengthProgram = tool(
     name: 'set_strength_program',
     title: 'Write the strength programme',
     description:
-      'Replace the strength programme, sent whole (as strength_program returns it). Write it only once agreed with the user. Every muscle must be a muscle or tendon of the anatomy model (refused with the closest ids), every Garmin key in the catalog (find_exercises). Returns the programme saved. The fields: guide strength.',
+      'Replace the strength programme, sent whole (as strength_program returns it). Write it only once agreed with the user. Every muscle must be a muscle or tendon of the anatomy model (refused with the closest ids), every Garmin key in the catalog (find_exercises). 1 to 6 sessions a week; the days between two follow from min_hours_apart and the muscles they share. Returns the programme saved. The fields: guide strength.',
     method: 'POST',
     path: '/strength/program',
     tags: ['strength'],
@@ -1934,7 +1934,7 @@ const strengthHistory = tool(
     name: 'strength_history',
     title: 'The strength sessions done',
     description:
-      "The strength sessions done over `weeks` (default 12): the watch's (strength_sets) and the web session player's logbook (strength_log, which wins on the same day). Returns weeks (sessions per week against the target), total, progressions (per exercise, session by session: sets, reps, top load, estimated 1RM, volume, seconds held), last (the last session's sets) and logged (the logbook's last 10 sessions). How the player progresses loads: guide strength.",
+      "The strength sessions done over `weeks` (default 12): the watch's (strength_sets) and the web app's logbook (strength_log, which wins on the same day). Returns weeks (sessions per week) against target (what a week can hold of those asked), sets (this week's by muscle), total, progressions (per exercise, by session, the logbook's of those weeks: sets, reps, top load, estimated 1RM, volume, seconds held; one side's when done a side at a time), last (sets in words, rows a side each) and logged (the logbook's last 10). How loads progress: guide strength.",
     method: 'GET',
     path: '/strength/history',
     tags: ['strength'],
@@ -1958,7 +1958,7 @@ const scheduleStrength = tool(
   {
     name: 'schedule_strength',
     title: "Place the week's strength sessions on the watch",
-    description: `Place a week's strength sessions (week: any day of it, default next; variant gym or maison) around its runs and push them to the Garmin calendar: never the day before a quality session or a long run, best right after the quality one, min_hours_apart apart, never a past day. A day holding a workout is refused unless allow_shared_days; every session is checked before any is pushed. dry_run: the proposal and the workouts, nothing sent. Rules and pain regressions: guide strength. ${WATCH}`,
+    description: `Place a week's strength sessions (week: any day of it, default next; variant gym or maison) around its runs and push them to the Garmin calendar: never the day before a quality session or a long run, best right after the quality one, days apart when they share muscles, never a past day. A day holding a workout is refused unless allow_shared_days; all are checked before any is pushed. dry_run: the proposal and the workouts, nothing sent. Rules and pain regressions: guide strength. ${WATCH}`,
     method: 'POST',
     path: '/strength/schedule',
     tags: ['strength', 'workouts'],

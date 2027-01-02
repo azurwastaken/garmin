@@ -16,6 +16,7 @@ import { MEAL_KINDS } from '../meals/meal.ts'
 import { Monday, StatusDay } from '../morning/status.ts'
 import { PARTS } from '../nutrition/measure.ts'
 import { EXERCISE_IDS } from '../strength/lighter.ts'
+import { ExerciseId } from '../strength/log.ts'
 
 // What was just done of a season, for the page one is sent to
 export const SaidJson = Schema.Literals(['created', 'changed', 'deleted'])
@@ -120,7 +121,11 @@ export const AppRoute = Route.union({
   Body: Route.make('/body', { search: { days: withDefault(Schema.Literals(BODY_PERIODS), 30) } }),
   Blood: Route.make('/bilans', { search: { day: Schema.optional(StatusDay) } }),
   Strength: Route.make('/renfo', {
-    search: { variant: withDefault(Schema.Literals(['gym', 'maison']), 'gym') },
+    search: {
+      variant: withDefault(Schema.Literals(['gym', 'maison']), 'gym'),
+      // What was just changed, said once
+      said: Schema.optional(Schema.Literal('program')),
+    },
   }),
   StrengthSession: Route.make('/renfo/seance', {
     search: {
@@ -131,6 +136,20 @@ export const AppRoute = Route.union({
       light: Schema.optional(Schema.Boolean),
       regress: Schema.optional(Schema.String.check(Schema.isPattern(EXERCISE_IDS))),
     },
+  }),
+  // A session noted freely: what it holds, the list an exercise is added from, then its sets
+  StrengthFree: Route.make('/renfo/libre', {
+    search: { step: Schema.optional(Schema.Literal('add')), exercise: Schema.optional(ExerciseId) },
+  }),
+  // How many sessions a week, and the sets of this one by muscle
+  StrengthWeekly: Route.make('/renfo/programme'),
+  StrengthMuscles: Route.make('/renfo/muscles'),
+  // The sessions noted, and the question before those of Hevy go; their import, from a file to what it adds
+  StrengthLog: Route.make('/renfo/carnet', {
+    search: { step: Schema.optional(Schema.Literal('remove')) },
+  }),
+  StrengthHevy: Route.make('/renfo/hevy', {
+    search: { step: Schema.optional(Schema.Literals(['preview', 'map', 'duplicates'])) },
   }),
   StrengthExercises: Route.make('/renfo/exercices'),
   // What the exercise library is asked (see strength/library.ts)
@@ -238,6 +257,11 @@ export const UNDER: Partial<Record<AppRoute['_tag'], AppRoute['_tag']>> = {
   Measurements: 'Nutrition',
   MeasureForm: 'Nutrition',
   Measurement: 'Nutrition',
+  StrengthFree: 'Strength',
+  StrengthWeekly: 'Strength',
+  StrengthMuscles: 'Strength',
+  StrengthLog: 'Strength',
+  StrengthHevy: 'Strength',
 }
 
 // The home on a day's check-in: the link goes to its title and gives it the focus
@@ -263,6 +287,11 @@ export const FEATURE_OF: Partial<Record<AppRoute['_tag'], Feature>> = {
   Blood: 'blood',
   Strength: 'strength',
   StrengthSession: 'strength',
+  StrengthFree: 'strength',
+  StrengthWeekly: 'strength',
+  StrengthMuscles: 'strength',
+  StrengthLog: 'strength',
+  StrengthHevy: 'strength',
   StrengthExercises: 'strength',
   StrengthMoves: 'strength',
   Food: 'nutrition',

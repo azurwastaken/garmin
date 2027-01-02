@@ -28,7 +28,7 @@ import {
 } from './program.ts'
 import type { SessionPlan, StrengthProgram } from './program.ts'
 import { MODEL_MUSCLES_AND_TENDONS } from './structures.ts'
-import { strengthWorkout, workoutName } from './workout.ts'
+import { sidedKeys, strengthWorkout, workoutName } from './workout.ts'
 
 const decode = Schema.decodeUnknownResult(StrengthProgramJson)
 const refusal = (program: unknown) =>
@@ -101,6 +101,12 @@ describe('the programme', () => {
       'exactement un de reps ou seconds'
     )
     expect(refusal(withExercise({ dose: { sets: 3, load: 'x' } }))).toContain('exactement un')
+  })
+
+  test('asks six sessions a week at most', () => {
+    const asking = (sessions_per_week: number) => refusal({ ...DEFAULT_PROGRAM, sessions_per_week })
+    expect(asking(6)).toBeNull()
+    expect(asking(7)).not.toBeNull()
   })
 
   test('refuses overlapping phases, a twice-defined exercise, an unknown one in a session', () => {
@@ -273,6 +279,24 @@ describe('the session on the watch', () => {
       'PARTIAL_SINGLE_LEG_SQUAT 8 reps (Step-down lent (excentrique) · gauche'
     )
     expect(built.steps).toHaveLength(plan.exercises.length)
+  })
+
+  test('knows by its key what it sends a side at a time, at the gym and at home', () => {
+    const sided = sidedKeys(DEFAULT_PROGRAM)
+    const sent = Arr.flatMap(['gym', 'maison'] as const, (variant) =>
+      Arr.flatMap(['A', 'B'], (id) => {
+        const plan = sessionPlan(DEFAULT_PROGRAM, id, '2027-03-25', variant)
+        return plan === null ? [] : strengthWorkout(plan, '2027-03-25', []).steps
+      })
+    )
+    expect(sent.length).toBeGreaterThan(20)
+    const wrong = Arr.flatMap(sent, (group) => {
+      const work = Arr.filter('steps' in group ? group.steps : [], (step) => step.kind !== 'rest')
+      const key = `${work[0]?.category}/${work[0]?.exercise_name}`
+      return sided.has(key) === (work.length === 2) ? [] : [key]
+    })
+    // Two exercises of session B at home have one key, a side at a time and both at once
+    expect(wrong).toStrictEqual(['HIP_RAISE/SINGLE_LEG_HIP_RAISE_WITH_FOOT_ON_BENCH'])
   })
 
   test('times a held exercise, and builds every session of every phase and variant', () => {

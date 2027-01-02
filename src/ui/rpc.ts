@@ -1,8 +1,8 @@
-import { Context, Effect, Layer } from 'effect'
+import { Context, Effect, Layer, Schema } from 'effect'
 import { RpcClient, RpcSerialization } from 'effect/rpc'
 import type { RpcClientError } from 'effect/rpc'
 
-import { WebRpcs } from '../api/rpcs.ts'
+import { Refused, WebRpcs } from '../api/rpcs.ts'
 
 // The pages' client of the server's calls (see api/rpcs.ts). The queries and the commands are
 // defined from it with UiRpc; the browser calls /rpc, the server answers its own renders in
@@ -34,7 +34,14 @@ export const kept = <Self, Args, A, E, In, R>(
 // to next (GoTo of leave.ts)
 export const REFETCH_BUDGET = '10 seconds'
 
+export const NO_ANSWER = 'Le serveur ne répond pas.'
+
 // What a failed call says on a page: the server's own words when it refused, else a fixed line (a
 // cut network's message is English)
 export const failureOf = (error: { readonly _tag: string; readonly message: string }) =>
-  error._tag === 'Refused' ? error.message : 'Le serveur ne répond pas.'
+  error._tag === 'Refused' ? error.message : NO_ANSWER
+
+// Why the server refused, null when nobody knows what it did: no answer came, or a 500, which is none
+const isRefused = Schema.is(Refused)
+export const reasonOf = (error: unknown) =>
+  isRefused(error) && error.status !== 500 ? error.message : null

@@ -104,9 +104,14 @@ export interface WeekInputs {
   readonly decision: string | null
   // The address of today's strength session in its player, when that part is on
   readonly player: string | null
-  // The strength sessions a week the programme asks for, and those of the week done, as the
-  // strength history counts them (the watch's and the logbook's, a session logged twice once)
-  readonly strength: { readonly target: number; readonly done: number } | null
+  // The strength sessions each week can hold, those of the week done, as the strength history counts
+  // them (the watch's and the logbook's, a session logged twice once), and the days at least between
+  // two
+  readonly strength: {
+    readonly target: number
+    readonly done: number
+    readonly days_apart: number
+  } | null
   // The pains pinned over the week, by structure
   readonly pains: ReadonlyArray<{ readonly label: string; readonly worst: number }> | null
   // The goals' actions: the days kept, at most the times a week, and what the week asks; what one of
@@ -752,9 +757,11 @@ const saysOf = (facts: Facts): Array<string> =>
 
 // --- The one thing to change next week
 
-// The strength sessions the week's days left still hold, one day out of two
-const stillHolds = (facts: Facts) =>
-  facts.when === 'current' ? Math.ceil((daysBetween(facts.inputs.today, facts.sunday) + 1) / 2) : 0
+// The strength sessions the week's days left still hold
+const stillHolds = (facts: Facts, apart: number) =>
+  facts.when === 'current'
+    ? Math.ceil((daysBetween(facts.inputs.today, facts.sunday) + 1) / apart)
+    : 0
 
 const goalChange = (facts: Facts): Change | null => {
   const lever = facts.inputs.goals?.lever ?? null
@@ -780,7 +787,7 @@ const strengthChange = (facts: Facts): Change | null => {
       facts.sessions,
       (session) => isStrength(session.sport) && session.state === 'planned'
     ).length
-  return count + stillHolds(facts) >= strength.target
+  return count + stillHolds(facts, strength.days_apart) >= strength.target
     ? null
     : {
         kind: 'strength',

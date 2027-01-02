@@ -19,7 +19,7 @@ export type Attachment = typeof AttachmentJson.Type
 
 // Claude Code reads a report of 12 MB right, and drops one of 19.5 MB without a word
 const MAX_FILES = 6
-const MAX_BYTES = 10_000_000
+export const MAX_BYTES = 10_000_000
 
 const refusalOf = (files: ReadonlyArray<Attachment>) => {
   if (files.length > MAX_FILES) {

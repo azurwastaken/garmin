@@ -2,7 +2,7 @@ import { Array as Arr, DateTime, Option, String as Str, pipe } from 'effect'
 
 import type { StepInput, TopStepInput, WorkoutInput } from '../garmin/workout-builder.ts'
 
-import type { Prescribed, SessionPlan } from './program.ts'
+import type { Prescribed, SessionPlan, StrengthProgram } from './program.ts'
 
 // A programme session as a Garmin strength workout, without I/O: the input workout-builder.ts
 // turns into Garmin's JSON (create_workout's), one repeat group per exercise (its sets: each side,
@@ -32,6 +32,20 @@ const noteOf = (exercise: Prescribed, side: string | null) =>
     ],
     Arr.filter((part) => part !== null),
     Arr.join(' · ')
+  )
+
+// The Garmin keys of what is sent a side at a time: the watch then counts each as a set (history.ts
+// withSides)
+export const sidedKeys = (program: StrengthProgram): ReadonlySet<string> =>
+  new Set(
+    Arr.flatMap(program.exercises, ({ per_side, garmin, maison }) =>
+      per_side
+        ? Arr.map(
+            [garmin, ...(maison === null ? [] : [maison.garmin])],
+            ({ category, exercise_name }) => `${category}/${exercise_name}`
+          )
+        : []
+    )
   )
 
 const stepsOf = (exercise: Prescribed): TopStepInput => {

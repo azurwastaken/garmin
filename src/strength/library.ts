@@ -18,14 +18,14 @@ export const movekitUrl = (slug: string) => `https://movekit.com/exercises/${slu
 // What the home sessions have (home.ts): a chair and nothing else, with the wall, the floor and a
 // towel any home has
 export const HOME = 'maison'
-const HOME_EQUIPMENT: ReadonlySet<string> = new Set(['bodyweight', 'chair', 'wall', 'towel'])
+export const HOME_EQUIPMENT: ReadonlySet<string> = new Set(['bodyweight', 'chair', 'wall', 'towel'])
 
 // The most a page lists: the largest muscle and the largest equipment fit in
 const MOST = 200
 
 // The same movement as one the app already shows, checked on both stills, 2026-12-19: a pair that
 // differs by its load (a disc for a dumbbell), its support (a bench) or its position is left out
-const SAME_MOVE: Readonly<Record<string, Demo>> = {
+export const SAME_MOVE: Readonly<Record<string, Demo>> = {
   'arm-circles-front-back': shown('LATERAL_RAISE/ARM_CIRCLES'),
   'barbell-bench-press': shown('BENCH_PRESS/BARBELL_BENCH_PRESS'),
   'barbell-bent-over-row-overhand': shown('ROW/BARBELL_ROW'),
@@ -112,7 +112,7 @@ const SAME_MOVE: Readonly<Record<string, Demo>> = {
 
 // The sessions' exercises whose demonstration is a variant (its note says which) or the app's
 // mannequin: the page that shows the exercise itself. By the library entry's id (strength.ts)
-const SESSION_VIDEOS: Readonly<Record<string, string>> = {
+export const SESSION_VIDEOS: Readonly<Record<string, string>> = {
   split_squat: 'dumbbell-bulgarian-split-squat',
   split_squat_maison: 'bulgarian-split-squat',
   chair_split_squat: 'bulgarian-split-squat',

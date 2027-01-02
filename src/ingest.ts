@@ -37,7 +37,7 @@ import type { FitActivity } from './fit.ts'
 import { journalRows } from './journal/note.ts'
 import { runMain } from './main.ts'
 import { mealRows } from './meals/meal.ts'
-import { logRows } from './strength/log.ts'
+import { HEVY_PATH, logRows } from './strength/log.ts'
 import { connectSets } from './strength/sets.ts'
 import type { StrengthSet } from './strength/sets.ts'
 import {
@@ -125,7 +125,7 @@ const classify = (path: string): Kind | null => {
   if (/^(?:yazio|food)\/\d{4}\/\d{4}-\d{2}-\d{2}\.json$/u.test(path)) {
     return { kind: 'food' }
   }
-  if (/^strength\/log\/\d{4}\/[^/]+\.json$/u.test(path)) {
+  if (path === HEVY_PATH || /^strength\/log\/\d{4}\/[^/]+\.json$/u.test(path)) {
     return { kind: 'strength_log' }
   }
   match = /^connect\/calendar\/(\d{4}-\d{2})\.json$/u.exec(path)

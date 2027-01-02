@@ -38,7 +38,9 @@ import { originOf } from '../server/request.ts'
 import { Settings } from '../settings.ts'
 import { StravaSession } from '../strava/session.ts'
 import { StravaSync } from '../strava/sync.ts'
+import { bringHevy, previewHevy } from '../strength/import-hevy.ts'
 import { Logbook } from '../strength/logbook.ts'
+import { Strength } from '../strength/strength.ts'
 import { Weather } from '../weather/weather.ts'
 import { WithingsSession } from '../withings/session.ts'
 import { WithingsSync } from '../withings/sync.ts'
@@ -82,6 +84,7 @@ const inGoals = inPart('goals')
 const inGame = inPart('game')
 const inMemory = inPart('memory')
 const inToday = inPart('today')
+const inStrength = inPart('strength')
 
 // What goes with a question of what the owner keeps about themselves: nothing its button did not say
 const toldOf = (asker: Asker, said: boolean | undefined) =>
@@ -168,6 +171,15 @@ export const Handlers = WebRpcs.toLayer({
     refusing(Views.strengthRun(source, id, variant, light ?? null)),
   StrengthLibrary: () => refusing(Views.strengthLibrary),
   StrengthMoves: (query) => refusing(Views.strengthMoves(query)),
+  StrengthChoices: () => refusing(inStrength(Views.strengthChoices)),
+  StrengthWeekly: ({ sessions }) =>
+    refusing(inStrength(Effect.asVoid(Strength.use((strength) => strength.setWeekly(sessions))))),
+  StrengthLifts: (activity) =>
+    refusing(inStrength(Strength.use((strength) => strength.liftsOf(activity)))),
+  HevyPreview: ({ text }) => refusing(inStrength(previewHevy(text))),
+  HevyImport: (asked) => refusing(inStrength(bringHevy(asked))),
+  HevyTakeBack: ({ sessions }) =>
+    refusing(inStrength(Logbook.use((logbook) => logbook.takeBack(sessions)))),
   StrengthSave: (log) => refusing(Effect.asVoid(Logbook.use((logbook) => logbook.save(log)))),
   StrengthDelete: ({ time }) =>
     refusing(Effect.asVoid(Logbook.use((logbook) => logbook.remove(time)))),

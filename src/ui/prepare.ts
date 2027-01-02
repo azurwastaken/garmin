@@ -47,7 +47,12 @@ import { SeasonReviewPage } from './pages/season-review-page.ts'
 import { SaveSettings, SettingsPage } from './pages/settings-page.ts'
 import { SleepPage } from './pages/sleep-page.ts'
 import { StrengthExercisesPage } from './pages/strength-exercises-page.ts'
-import { DeleteSession, StrengthPage } from './pages/strength-page.ts'
+import { StrengthFreePage } from './pages/strength-free-page.ts'
+import { ImportHevy, PreviewHevy, StrengthHevyPage } from './pages/strength-hevy-page.ts'
+import { DeleteSession, StrengthLogPage, TakeBackHevy } from './pages/strength-log-page.ts'
+import { StrengthMusclesPage } from './pages/strength-muscles-page.ts'
+import { StrengthPage } from './pages/strength-page.ts'
+import { StrengthWeeklyPage } from './pages/strength-weekly-page.ts'
 import { WeekPage } from './pages/week-page.ts'
 import { GetAccess } from './queries/get-access.ts'
 import { GetActivities } from './queries/get-activities.ts'
@@ -76,13 +81,17 @@ import { GetSeasonReview } from './queries/get-season-review.ts'
 import { GetSeasons } from './queries/get-seasons.ts'
 import { GetSettings } from './queries/get-settings.ts'
 import { GetSleep } from './queries/get-sleep.ts'
+import { GetStrengthChoices } from './queries/get-strength-choices.ts'
 import { GetStrengthLibrary } from './queries/get-strength-library.ts'
+import { GetStrengthLifts } from './queries/get-strength-lifts.ts'
 import { GetStrengthMoves } from './queries/get-strength-moves.ts'
 import { GetStrengthRun } from './queries/get-strength-run.ts'
 import { GetStrength } from './queries/get-strength.ts'
 import { GetWeatherPlace } from './queries/get-weather-place.ts'
 import { GetWeek } from './queries/get-week.ts'
 import { AppRoute } from './routes.ts'
+import { SaveSession } from './strength/save-session.ts'
+import { SaveWeekly } from './strength/save-weekly.ts'
 import { AskPlace, SetWeatherPlace } from './weather/weather-card.ts'
 
 // What a page reads, asked for as soon as the pointer is on its tab: the app waits for it a moment
@@ -126,6 +135,11 @@ export const prepare = (settings: SettingsJson) =>
     Blood: (route) => [Router.page(BloodPage, { route })],
     Strength: (route) => [Router.page(StrengthPage, { route })],
     StrengthSession: () => [],
+    StrengthFree: (route) => [Router.page(StrengthFreePage, { route })],
+    StrengthWeekly: (route) => [Router.page(StrengthWeeklyPage, { route })],
+    StrengthMuscles: () => [Router.page(StrengthMusclesPage)],
+    StrengthLog: (route) => [Router.page(StrengthLogPage, { route })],
+    StrengthHevy: (route) => [Router.page(StrengthHevyPage, { route })],
     StrengthExercises: () => [Router.page(StrengthExercisesPage)],
     StrengthMoves: () => [],
     Food: (route) => [Router.page(FoodPage, { route })],
@@ -185,7 +199,9 @@ export const PagesLayer = Layer.mergeAll(
   GetSettings.layer,
   GetSleep.layer,
   GetStrength.layer,
+  GetStrengthChoices.layer,
   GetStrengthLibrary.layer,
+  GetStrengthLifts.layer,
   GetStrengthMoves.layer,
   GetStrengthRun.layer,
   GetToday.layer,
@@ -200,13 +216,18 @@ export const PagesLayer = Layer.mergeAll(
   GarminLogout.layer,
   MoveWorkout.layer,
   KeepFact.layer,
+  ImportHevy.layer,
+  PreviewHevy.layer,
   RevokeAccess.layer,
   SaveCoach.layer,
+  SaveSession.layer,
   SaveSettings.layer,
+  SaveWeekly.layer,
   SetGoalState.layer,
   SetWeatherPlace.layerForgetting,
   SyncNow.layerStarted,
   TurnOff.layer,
   TurnOn.layer,
+  TakeBackHevy.layer,
   WithingsLogout.layer
 )

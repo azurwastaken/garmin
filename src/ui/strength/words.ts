@@ -1,8 +1,7 @@
 import { Array as Arr, Number as Num, Option, String as Str, pipe } from 'effect'
 
 import { fmt, namesSaid, plural, unbroken } from '../../format.ts'
-import type { LastSession } from '../../strength/history.ts'
-import { EQUIPMENT_LABEL, kgLabel } from '../../strength/loads.ts'
+import { EQUIPMENT_LABEL, kgLabel, SIDE_LABEL } from '../../strength/loads.ts'
 import type { DoneSet } from '../../strength/loads.ts'
 import type { LoggedSet } from '../../strength/log.ts'
 import type { SetRecord } from '../../strength/pr.ts'
@@ -11,7 +10,6 @@ import type { RunExercise } from '../../strength/strength.ts'
 
 // The player's words for a step: which set it is, what it asks, the load to put on
 
-const SIDE = { left: 'côté gauche', right: 'côté droit' } as const
 const BLOCK = { warmup: 'Échauffement', main: 'Séance', cooldown: 'Étirements' } as const
 
 const joined = (parts: ReadonlyArray<string | null>) =>
@@ -28,30 +26,22 @@ export const setLabel = (step: Step) =>
         step.round === null
           ? `Série ${step.set} sur ${step.sets}`
           : `Tour ${step.round} sur ${step.sets}`,
-        step.side === null ? null : SIDE[step.side],
+        step.side === null ? null : SIDE_LABEL[step.side],
       ])
     : BLOCK[step.block]
-
-// A set the watch counted: « 10 × 22,5 kg », « 30 s », held together by no-break spaces (a line
-// breaks between two sets, never inside one)
-export const watchSetSaid = (set: LastSession['exercises'][number]['sets'][number]) => {
-  const said = Arr.join(
-    Arr.filter(
-      [
-        set.reps === null ? null : `${set.reps}`,
-        set.weight_kg === null ? null : `${fmt(set.weight_kg, 1)}\u00A0kg`,
-        set.reps === null && set.duration_s !== null ? `${fmt(set.duration_s)}\u00A0s` : null,
-      ],
-      (part) => part !== null
-    ),
-    '\u00A0×\u00A0'
-  )
-  return said === '' ? '–' : said
-}
 
 // A hold or a drill's time: « 30 s », whole minutes as such (« 5 min »)
 export const holdWords = (seconds: number) =>
   seconds >= 120 && seconds % 60 === 0 ? `${fmt(seconds / 60)} min` : `${fmt(seconds)} s`
+
+// What a number of sets is said with, halves too: « 1,5 série », « 9 séries »
+export const seriesWord = (sets: number) => (sets < 2 ? 'série' : 'séries')
+
+// The week's sets its chart leaves out
+export const unknownSetsWords = (count: number) =>
+  count > 1
+    ? `${fmt(count)} séries ne figurent pas dans le graphique. L’app ne reconnaît pas les exercices concernés.`
+    : '1\u00A0série ne figure pas dans le graphique. L’app ne reconnaît pas l’exercice concerné.'
 
 // A dose whose tempo is never parted at a line's end: « 2-0-1 », « 3-0-X », a word joiner after each
 // hyphen (no font of the themes has the no-break hyphen: another's would lie over the figures)
@@ -130,7 +120,7 @@ const timeHeld = (seconds: number) => {
 const setNamed = (step: Step) =>
   joined([
     step.round === null ? `Série ${step.set}` : `Tour ${step.round}`,
-    step.side === null ? null : SIDE[step.side],
+    step.side === null ? null : SIDE_LABEL[step.side],
   ])
 
 // The set a record was made in, as done: « Série 2 · 6 × 80 kg », « Série 2 · 1 min 10 »
@@ -177,9 +167,9 @@ export const whereLabel = (steps: ReadonlyArray<Step>, index: number) => {
     return BLOCK[step.block]
   }
   const order = Arr.dedupe(
-    Arr.flatMap(steps, (each) => (each.block === 'main' ? [each.exercise] : []))
+    Arr.flatMap(steps, (each) => (each.block === 'main' ? [each.stands_for ?? each.exercise] : []))
   )
-  return `Exercice ${order.indexOf(step.exercise) + 1} sur ${order.length}`
+  return `Exercice ${order.indexOf(step.stands_for ?? step.exercise) + 1} sur ${order.length}`
 }
 
 // The session before it starts: « 6 exercices, environ 69 minutes, échauffement et étirements compris. »

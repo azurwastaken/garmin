@@ -2,6 +2,9 @@ import { Array as Arr, Number as Num, Order, pipe } from 'effect'
 
 import { addDays, mondayOf } from '../days.ts'
 
+import { setCount, setsSummary, totalOf } from './loads.ts'
+import type { DoneSet } from './loads.ts'
+
 // The strength sessions done, without I/O: the sessions per week against the target, each key
 // exercise's progression session by session, the last session in full
 
@@ -14,8 +17,8 @@ export interface StrengthActivity {
   readonly minutes: number | null
 }
 
-// A strength_sets row
-export interface SetRow {
+// A strength_sets row, and its side: the watch says none (withSides)
+export interface SetRow extends Pick<DoneSet, 'side'> {
   readonly activity_id: number
   readonly idx: number
   readonly category: string | null
@@ -34,12 +37,13 @@ export interface WeekCount {
 interface ProgressPoint {
   readonly day: string
   readonly activity_id: number
+  // Its sets, their repetitions, their seconds: of one side, done a side at a time
   readonly sets: number
   readonly reps: number
   // The heaviest load lifted, and the best estimated one-repetition maximum (Epley), with a load
   readonly top_kg: number | null
   readonly e1rm_kg: number | null
-  // Σ load × reps
+  // Σ load × reps, of both sides
   readonly volume_kg: number
   // Σ seconds, for a held exercise (a plank)
   readonly seconds: number
@@ -57,7 +61,9 @@ export interface LastSession {
   readonly exercises: ReadonlyArray<{
     readonly key: string | null
     readonly name: string
-    readonly sets: ReadonlyArray<Pick<SetRow, 'reps' | 'weight_kg' | 'duration_s'>>
+    // « 3 × 10 à 12 kg par côté »
+    readonly summary: string
+    readonly sets: ReadonlyArray<Pick<SetRow, 'duration_s' | 'reps' | 'side' | 'weight_kg'>>
   }>
 }
 
@@ -82,10 +88,40 @@ export const epley = (kg: number | null, reps: number | null): number | null =>
     ? null
     : Num.round(kg * (1 + reps / 30), 1)
 
-const keyOf = (set: Pick<SetRow, 'category' | 'exercise_name'>) =>
+export const keyOf = (set: Pick<SetRow, 'category' | 'exercise_name'>) =>
   set.category === null || set.exercise_name === null
     ? null
     : `${set.category}/${set.exercise_name}`
+
+// The watch's rows, in their order, each with its side: in a workout of the app it counts as a set each
+// side of what it is sent a side at a time (`sided`, workout.ts), the left first
+export const withSides = <
+  Row extends Omit<SetRow, 'side'> & Pick<StrengthActivity, 'name' | 'workout_name'>,
+>(
+  rows: ReadonlyArray<Row>,
+  sided: ReadonlySet<string>
+): Array<Row & Pick<SetRow, 'side'>> => {
+  const last = new Map<string, SetRow['side']>()
+  return Arr.map(rows, (row) => {
+    const key = keyOf(row)
+    if (key === null || !sided.has(key) || sessionIdOf(row) === null) {
+      return { ...row, side: null }
+    }
+    const exercise = `${row.activity_id} ${key}`
+    const side = last.get(exercise) === 'left' ? 'right' : 'left'
+    last.set(exercise, side)
+    return { ...row, side }
+  })
+}
+
+// A row as the logbook keeps one: the watch says no effort
+export const doneSet = ({ side, reps, weight_kg, duration_s }: SetRow): DoneSet => ({
+  side,
+  reps,
+  weight_kg,
+  seconds: duration_s === null ? null : Math.round(duration_s),
+  effort: null,
+})
 
 // The greatest of the values there are, null without one
 export const maxOrNull = (values: ReadonlyArray<number | null>) =>
@@ -101,14 +137,14 @@ const liftedKg = ({ reps, weight_kg }: SetRow) => (weight_kg === 0 || reps === 0
 const pointOf = (activity: StrengthActivity, sets: ReadonlyArray<SetRow>): ProgressPoint => ({
   day: activity.day,
   activity_id: activity.id,
-  sets: sets.length,
-  reps: Arr.reduce(sets, 0, (sum, set) => sum + (set.reps ?? 0)),
+  sets: setCount(sets),
+  reps: totalOf(sets, (set) => set.reps ?? 0),
   top_kg: maxOrNull(Arr.map(sets, liftedKg)),
   e1rm_kg: maxOrNull(Arr.map(sets, (set) => epley(set.weight_kg, set.reps))),
   volume_kg: Math.round(
     Arr.reduce(sets, 0, (sum, set) => sum + (set.weight_kg ?? 0) * (set.reps ?? 0))
   ),
-  seconds: Math.round(Arr.reduce(sets, 0, (sum, set) => sum + (set.duration_s ?? 0))),
+  seconds: Math.round(totalOf(sets, (set) => set.duration_s ?? 0)),
 })
 
 // Oldest first, the sessions of a day in their ids' order
@@ -185,7 +221,13 @@ export const lastSession = (
     exercises: Arr.map(exercises, ({ key, name, sets: done }) => ({
       key,
       name,
-      sets: Arr.map(done, ({ reps, weight_kg, duration_s }) => ({ reps, weight_kg, duration_s })),
+      summary: setsSummary(Arr.map(done, doneSet)),
+      sets: Arr.map(done, ({ side, reps, weight_kg, duration_s }) => ({
+        side,
+        reps,
+        weight_kg,
+        duration_s,
+      })),
     })),
   }
 }

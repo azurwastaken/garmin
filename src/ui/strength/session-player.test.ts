@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Array as Arr, Effect, Layer, Schema } from 'effect'
+import { Array as Arr, Effect, Layer, Record as Rec, Schema } from 'effect'
 import { TestClock } from 'effect/testing'
 import { Router } from 'effect/ui'
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
@@ -14,6 +14,7 @@ import { AppRoute } from '../routes.ts'
 import { apiOf } from '../testing.ts'
 
 import { Device } from './device.ts'
+import { replace } from './replace.ts'
 import { fresh } from './run.ts'
 import type { Run } from './run.ts'
 import { SessionPlayer } from './session-player.ts'
@@ -485,6 +486,44 @@ describe('SessionPlayer', () => {
     }).pipe(over(hostOf(apiOf({}), device)))
   })
 
+  test.effect('counts an exercise done a side at a time by its sets', () => {
+    const lunge = exerciseOf({ id: 'lunge', name: 'Fente', per_side: true })
+    const sides = Arr.flatMap([1, 2, 3], (set) =>
+      Arr.map(['left', 'right'] as const, (side) =>
+        stepOf({
+          key: `lunge-0-${set}-${side}`,
+          exercise: 'lunge',
+          name: 'Fente',
+          set,
+          sets: 3,
+          side,
+        })
+      )
+    )
+    const session: SessionRun = { ...SESSION, steps: sides, exercises: { lunge } }
+    const set = { reps: 10, kg: 10, seconds: null, effort: null }
+    const device = deviceOf({
+      store: {
+        [STORE]: jsonOf({
+          ...atSquats,
+          index: 5,
+          phase: 'done',
+          entries: Rec.fromEntries(Arr.map(sides, ({ key }) => [key, set] as const)),
+        }),
+      },
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SessionPlayer, { session })
+      yield* play
+        .expect(Locator.className('lead'))
+        .toHaveText('3 séries notées. Mêmes charges que prévu.')
+      yield* play.expect(Locator.className('player-totals')).toHaveText(/Séries3Volume600kg$/u)
+      yield* play
+        .expect(Locator.className('player-done'))
+        .toHaveText('Fente3 × 10 à 10 kg par côté')
+    }).pipe(over(hostOf(apiOf({}), device)))
+  })
+
   test.effect('lists nothing at the end of a session without a record', () => {
     const device = deviceOf({ store: { [STORE]: jsonOf(atSquats) } })
     return Effect.gen(function* () {
@@ -578,7 +617,7 @@ describe('SessionPlayer', () => {
         threshold: 4,
         regression: 'Squat sur chaise, sans charge.',
       },
-      advice: { last: { day: '2026-03-08', summary: '2 × 10 à 10 kg' } },
+      advice: { last: { day: '2026-03-08', summary: '2 × 10 à 10 kg', old: false } },
     })
     const device = deviceOf({ store: { [STORE]: jsonOf(atSquats) } })
     return Effect.gen(function* () {
@@ -615,6 +654,36 @@ describe('SessionPlayer', () => {
       yield* play.expect(Locator.className('player-target')).toHaveText(target)
       const said = play.expect(Locator.className('player-tempo'))
       yield* words === null ? said.toBeAbsent() : said.toHaveText(words)
+    }).pipe(over(hostOf(apiOf({}), device)))
+  })
+
+  test.effect('gives the day of a load too old to go by, and how to choose again', () => {
+    const squat = exerciseOf({
+      id: 'squat',
+      name: 'Squat gobelet',
+      advice: {
+        kg: null,
+        why: 'Choisis une charge que tu pourrais soulever 12 fois.',
+        last: { day: '2025-03-12', summary: '3 × 10 à 12 kg', old: true },
+      },
+    })
+    const device = deviceOf({ store: { [STORE]: jsonOf(atSquats) } })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SessionPlayer, {
+        session: { ...SESSION, exercises: { squat } },
+      })
+      yield* play
+        .expect(Locator.className('player-old'))
+        .toHaveText(
+          'Dernière fois · 12 mars 2025Choisis une charge que tu pourrais soulever 12 fois.'
+        )
+      // Neither what was lifted then, nor the same words again in the fold
+      yield* play.expect(Locator.text('12 kg', { exact: false })).toBeAbsent()
+      yield* play
+        .expect(Locator.className('player-more'))
+        .toHaveText(
+          'Plus facile, plus dur, musclesPlus facile. Sans charge.Plus dur. Sur une jambe.Muscles. Quadriceps, fessiers'
+        )
     }).pipe(over(hostOf(apiOf({}), device)))
   })
 
@@ -678,5 +747,138 @@ describe('SessionPlayer', () => {
       const sent = { exercise: 'press', note: 'Siège 5, goupille au 7', step_kg: 5.5 }
       assert.deepStrictEqual(written, [sent, sent])
     }).pipe(over(hostOf(api, device)))
+  })
+})
+
+// Three sets of a row at the pulley, and what can stand in for it when it is taken
+const DUMBBELL = exerciseOf({
+  id: 'dumbbell_row',
+  name: 'Tirage avec haltères',
+  regression: null,
+  harder: null,
+  demo: { key: null, move: null, note: null, search: '' },
+  video: 'https://www.movekit.com/exercises/dumbbell-row',
+  advice: { kg: 16 },
+})
+const row = (set: number) =>
+  stepOf({ key: `row-0-${set}`, exercise: 'row', name: 'Tirage horizontal', set, sets: 3 })
+const ROW: SessionRun = {
+  ...SESSION,
+  steps: [row(1), row(2), row(3)],
+  exercises: { row: exerciseOf({ id: 'row', name: 'Tirage horizontal', needs: 'Poulie' }) },
+  replacements: {
+    row: {
+      groups: ['Dos'],
+      offers: [DUMBBELL],
+      spared: false,
+    },
+  },
+}
+const atRow: Run = { ...fresh(ROW), started: instantOf(0), phase: 'work' }
+
+describe('An exercise done in the place of another, in the player', () => {
+  test.effect('takes the sets left, one at a time, then the one asked for again', () => {
+    const device = deviceOf({ store: { [STORE]: jsonOf(atRow) } })
+    const saved: Array<unknown> = []
+    const api = apiOf({
+      StrengthSave: ({ sets }) =>
+        Effect.sync(() => {
+          saved.push(...Arr.map(sets, ({ exercise, set, weight_kg }) => [exercise, set, weight_kg]))
+        }),
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SessionPlayer, { session: ROW })
+      yield* play.click(button('Série faite'))
+      yield* play.click(button('Passer le repos'))
+
+      yield* play.click(button('Machine prise ?'))
+      yield* play.expect(title('Machine prise ?')).toBeFocused()
+      yield* play.expect(Locator.className('lead')).toHaveText('Tirage horizontal')
+      yield* play.expect(Locator.className('kicker')).toHaveText('Dos · Même groupe musculaire')
+      yield* play.expect(HtmlLocator.role('heading', { name: 'Remplacer cet exercice' })).toExist()
+      yield* play.expect(button('Série faite')).toBeAbsent()
+      yield* play.click(button('Garder cet exercice'))
+      yield* play.expect(button('Machine prise ?')).toBeFocused()
+
+      yield* play.click(button('Machine prise ?'))
+      yield* play.click(button('Tirage avec haltères Deux haltères'))
+      yield* play.expect(title('Tirage avec haltères')).toBeFocused()
+      yield* play.expect(status).toHaveText('Remplacé pour cette séance.')
+      yield* play.expect(Locator.className('player-block')).toHaveText('Série 2 sur 3')
+      yield* play.expect(load).toHaveValue('16')
+      // Its film is MoveKit's, and so are its words
+      yield* play
+        .expect(
+          HtmlLocator.role('link', { name: 'Voir la vidéo chez MoveKit : Tirage avec haltères' })
+        )
+        .toHaveAttribute('href', 'https://www.movekit.com/exercises/dumbbell-row')
+      yield* play.expect(Locator.text('Plus facile.')).toBeAbsent()
+      yield* play.expect(HtmlLocator.role('link', { name: 'MoveKit', hidden: true })).toExist()
+      yield* play.click(button('Série faite'))
+      yield* play.click(button('Passer le repos'))
+
+      // The one the session asked for is offered again
+      yield* play.click(button('Machine prise ?'))
+      yield* play.click(button('Tirage horizontal Poulie'))
+      yield* play.expect(title('Tirage horizontal')).toBeFocused()
+      yield* play.expect(status).toHaveText('')
+      yield* play.expect(Locator.className('player-block')).toHaveText('Série 3 sur 3')
+      yield* play.click(button('Série faite'))
+      yield* play
+        .expect(Locator.className('lead'))
+        .toHaveText(/^Trois séries notées|^3 séries notées/u)
+      yield* play.click(button('Enregistrer la séance'))
+      assert.deepStrictEqual(saved, [
+        ['row', 1, 10],
+        ['dumbbell_row', 2, 16],
+        ['row', 3, 10],
+      ])
+    }).pipe(over(hostOf(api, device)))
+  })
+
+  test.effect('closes its list with the session it was opened in', () => {
+    const device = deviceOf({ store: { [STORE]: jsonOf(atRow) }, confirm: true })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SessionPlayer, { session: ROW })
+      yield* play.click(button('Machine prise ?'))
+      yield* play.click(button('Recommencer la séance'))
+      yield* play.click(button('Commencer'))
+      yield* play.expect(title('Tirage horizontal')).toExist()
+      yield* play.expect(button('Série faite')).toExist()
+    }).pipe(over(hostOf(apiOf({}), device)))
+  })
+
+  test.effect('comes back from this browser with the exercise it was done with', () => {
+    const device = deviceOf({ store: { [STORE]: jsonOf(replace(ROW, atRow, DUMBBELL)) } })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SessionPlayer, { session: ROW })
+      yield* play.expect(title('Tirage avec haltères')).toExist()
+      yield* play.expect(load).toHaveValue('16')
+    }).pipe(over(hostOf(apiOf({}), device)))
+  })
+
+  test.effect.each([
+    { spared: false, said: 'Aucun autre exercice compatible avec ton matériel.' },
+    { spared: true, said: 'Les autres exercices chargent une zone douloureuse.' },
+  ])('says why there is nothing else at home ($spared)', ({ spared, said }) => {
+    const device = deviceOf({ store: { [STORE]: jsonOf({ ...atRow, key: 'program/A/maison' }) } })
+    const session: SessionRun = {
+      ...ROW,
+      variant: 'maison',
+      replacements: { row: { groups: ['Dos', 'Biceps'], offers: [], spared } },
+    }
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SessionPlayer, { session })
+      yield* play.click(button('Remplacer l’exercice'))
+      yield* play.expect(title('Remplacer l’exercice')).toBeFocused()
+      yield* play
+        .expect(Locator.className('kicker'))
+        .toHaveText('Dos, Biceps · Mêmes groupes musculaires')
+      yield* play
+        .expect(HtmlLocator.role('heading', { name: 'Choisis un autre exercice' }))
+        .toExist()
+      yield* play.expect(Locator.className('gym-note')).toHaveText(said)
+      yield* play.expect(button('Garder cet exercice')).toExist()
+    }).pipe(over(hostOf(apiOf({}), device)))
   })
 })

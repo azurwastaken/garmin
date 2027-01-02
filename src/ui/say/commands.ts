@@ -2,7 +2,6 @@ import { Array as Arr, Effect, Result, Schema, String as Str } from 'effect'
 import { Base64 } from 'effect/encoding'
 import { Command, UiSchema } from 'effect/ui'
 
-import { Refused } from '../../api/rpcs.ts'
 import { PhotoJson } from '../../assistant/attachment.ts'
 import { InstantSchema, isInstant } from '../../caffeine/intake.ts'
 import { SkipReasonJson } from '../../goals/goal.ts'
@@ -20,7 +19,7 @@ import {
   MemoryTag,
   StatusTag,
 } from '../queries/tags.ts'
-import { Api, failureOf } from '../rpc.ts'
+import { Api, failureOf, reasonOf } from '../rpc.ts'
 
 // What « Dis-moi » says to itself and asks of the server: Claude's sorting, each draft kept by the
 // call that keeps its kind, and what was kept undone (« Annuler »).
@@ -305,9 +304,8 @@ export class KeepAsIs extends Command.Service<KeepAsIs>()('say/KeepAsIs', {
   )
 }
 
-// A delete the server refused: what it would take back is gone already (only a 500 is no answer)
-const isRefused = Schema.is(Refused)
-const gone = (error: unknown) => isRefused(error) && error.status !== 500
+// A delete the server refused: what it would take back is gone already
+const gone = (error: unknown) => reasonOf(error) !== null
 const deleted = <A, E>(call: Effect.Effect<A, E>) =>
   Effect.catchIf(Effect.asVoid(call), gone, () => Effect.void)
 

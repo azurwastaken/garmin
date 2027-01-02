@@ -313,7 +313,21 @@ p.renfo-warn {
   padding: 8px 0 16px;
 }
 .renfo-links {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.renfo-links > .row {
   gap: 8px;
+}
+/* Over the first card, what was just changed */
+.renfo-said {
+  margin-bottom: 16px;
+}
+@media (min-width: 1100px) {
+  .renfo-said {
+    margin-bottom: 24px;
+  }
 }
 .renfo-empty {
   margin-top: 16px;
@@ -433,8 +447,8 @@ details.renfo-home-moves > summary {
   list-style: none;
   font-size: 13px;
 }
-/* The history's three parts, apart */
-:is(.renfo-logbook, .renfo-last) {
+/* The history's two parts, apart */
+.renfo-last {
   margin-top: 32px;
 }
 .renfo-weeks .chart {

@@ -268,6 +268,20 @@ a.card {
   margin-top: 2px;
   color: var(--place-ink);
 }
+/* With a sign of its own in the place of the dot */
+.status:has(> .icon) {
+  align-items: start;
+  color: var(--ink);
+  font: 530 15px/1.45 var(--sans);
+}
+.status:has(> .icon)::before {
+  display: none;
+}
+.status > .icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--place-ink);
+}
 .error,
 [role='alert'] {
   color: var(--critical);

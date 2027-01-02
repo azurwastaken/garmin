@@ -1,6 +1,7 @@
-import { Array as Arr } from 'effect'
+import { Array as Arr, String as Str } from 'effect'
 import type { Html } from 'effect/ui/html'
 
+import { fmt, numberWord } from '../../../format.ts'
 import { doseLabel, runId } from '../../../strength/dose.ts'
 import { EQUIPMENT_LABEL, kgLabel } from '../../../strength/loads.ts'
 import type { LoadAdvice } from '../../../strength/loads.ts'
@@ -120,7 +121,7 @@ export const ProgramSection = <M>(h: Html.H<M>, view: StrengthView) => {
 // How the page decides, and what it rests on
 export const Evidence = <M>(
   h: Html.H<M>,
-  rule: { readonly threshold: number; readonly days: number }
+  { pain_rule: rule, sessions_per_week: count, min_hours_apart: hours }: StrengthView['program']
 ) =>
   h.details
     .class('renfo-fold renfo-evidence')
@@ -133,7 +134,7 @@ export const Evidence = <M>(
             `Une douleur notée à ${rule.threshold} sur 10 ou plus sur la carte du corps ces ${rule.days} derniers jours fait passer l’exercice qui la charge à sa version douce. Pendant la séance, arrête-toi si la douleur dépasse ${rule.threshold} sur 10.`
           ),
           h.li(
-            'Deux séances par semaine, 48 h d’écart, jamais la veille d’une séance de qualité ou de la sortie longue. Les jours durs durs, les jours faciles faciles.'
+            `${Str.capitalize(numberWord(count) ?? fmt(count))} séance${count > 1 ? 's' : ''} par semaine, ${hours}\u00A0h d’écart, jamais la veille d’une séance de qualité ou de la sortie longue. Les jours durs durs, les jours faciles faciles.`
           ),
           h.li(WATCH_HOW),
           h.li(

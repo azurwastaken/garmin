@@ -1,7 +1,7 @@
 import { Schema, Tuple } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 
-import { FilesJson, PhotoJson } from '../assistant/attachment.ts'
+import { FilesJson, MAX_BYTES, PhotoJson } from '../assistant/attachment.ts'
 import { BloodTestJson } from '../blood/analysis.ts'
 import type { BloodTest } from '../blood/analysis.ts'
 import type { ReportAnswer } from '../blood/reading.ts'
@@ -56,7 +56,9 @@ import type { Fact } from '../profile/fact.ts'
 import type { AreaProgress } from '../races/areas.ts'
 import { SlugSchema } from '../races/slug.ts'
 import type { Said } from '../say/said.ts'
-import { ExerciseId, LOG_SOURCES, SessionLogJson } from '../strength/log.ts'
+import type { Brought, HevyPreview } from '../strength/import-hevy.ts'
+import { ChosenJson, ExerciseId, RUN_SOURCES, SavedLogJson } from '../strength/log.ts'
+import type { ActivityLifts } from '../strength/strength.ts'
 import { PlaceJson } from '../weather/place.ts'
 import type { FoodItem } from '../yazio/diary.ts'
 import type { YazioLoginResult } from '../yazio/sync.ts'
@@ -86,6 +88,7 @@ import type {
   SayBoxView,
   SeasonReviewView,
   SleepView,
+  StrengthChoicesView,
   StrengthLibraryView,
   StrengthMovesView,
   StrengthRunView,
@@ -347,7 +350,7 @@ export class WebRpcs extends RpcGroup.make(
   // is no session of that id
   Rpc.make('StrengthRun', {
     payload: {
-      source: Schema.Literals(LOG_SOURCES),
+      source: Schema.Literals(RUN_SOURCES),
       id: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9-]{1,40}$/u)),
       variant: Variant,
       // The exercises the morning's lighter version regresses (lighter.ts); none, as prescribed
@@ -368,8 +371,40 @@ export class WebRpcs extends RpcGroup.make(
     success: Json<StrengthMovesView>(),
     error: Refused,
   }),
-  // A session done in the player, into the logbook (its file, then its rows)
-  Rpc.make('StrengthSave', { payload: SessionLogJson, error: Refused }),
+  // Every exercise a free session can note, those done before first
+  Rpc.make('StrengthChoices', { success: Json<StrengthChoicesView>(), error: Refused }),
+  // The strength sessions asked a week, the rest of the programme as it is
+  Rpc.make('StrengthWeekly', {
+    payload: { sessions: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 6 })) },
+    error: Refused,
+  }),
+  // An activity's exercises, each with its sets in words, and who noted them
+  Rpc.make('StrengthLifts', {
+    payload: { id: Schema.Int.check(Schema.isGreaterThan(0)), day: Day },
+    success: Json<ActivityLifts>(),
+    error: Refused,
+  }),
+  // What a Hevy export would bring to the logbook: nothing saved
+  Rpc.make('HevyPreview', {
+    payload: { text: Text(MAX_BYTES) },
+    success: Json<HevyPreview>(),
+    error: Refused,
+  }),
+  // The same export brought in, with what was said of its names; or nothing written, and the names
+  // to answer again
+  Rpc.make('HevyImport', {
+    payload: { text: Text(MAX_BYTES), chosen: ChosenJson },
+    success: Json<Brought>(),
+    error: Refused,
+  }),
+  // Every session of Hevy out of the logbook, as many as the page shows, else refused
+  Rpc.make('HevyTakeBack', {
+    payload: { sessions: Schema.Int.check(Schema.isGreaterThan(0)) },
+    success: Schema.Int,
+    error: Refused,
+  }),
+  // A session done here, into the logbook (its file, then its rows)
+  Rpc.make('StrengthSave', { payload: SavedLogJson, error: Refused }),
   // A session of the logbook removed, by its time
   Rpc.make('StrengthDelete', { payload: { time: InstantSchema }, error: Refused }),
   // A machine's settings (its seat, its pin; its load steps), empty to forget them

@@ -1,7 +1,23 @@
-import { Effect, Layer, Option, Schema, Stream, Record as Rec } from 'effect'
+import { Array as Arr, Effect, Layer, Option, Schema, Stream, Record as Rec, pipe } from 'effect'
 
+import { painFlags, workedStructures } from '../../strength/pain.ts'
+import {
+  DEFAULT_PROGRAM as PROGRAM,
+  phaseOn,
+  placeOf,
+  sessionPlan,
+} from '../../strength/program.ts'
+import type { Variant } from '../../strength/program.ts'
 import type { Step } from '../../strength/steps.ts'
-import type { RunExercise, SessionRun } from '../../strength/strength.ts'
+import { homeViews, nextOf, proposeWeek } from '../../strength/strength.ts'
+import type {
+  Choice,
+  RunExercise,
+  SessionRun,
+  StrengthHistory,
+  StrengthView,
+} from '../../strength/strength.ts'
+import type { WeekSets } from '../../strength/week-sets.ts'
 
 import { Device } from './device.ts'
 
@@ -104,6 +120,9 @@ export const exerciseOf = (
   muscles: 'Quadriceps, fessiers',
   regression: 'Sans charge.',
   harder: 'Sur une jambe.',
+  needs: 'Deux haltères',
+  per_side: false,
+  video: null,
   best: null,
   machine: null,
   flag: null,
@@ -123,6 +142,34 @@ export const exerciseOf = (
     ...exercise.advice,
   },
 })
+
+// What a free session notes: with a bar, a dumbbell a hand and a side at a time, held
+export const ROW: Choice = {
+  id: 'barbell_bent_over_row',
+  name: 'Tirage à la barre',
+  needs: 'Barre',
+  equipment: 'barbell',
+  one_side: false,
+  held: false,
+  last: null,
+}
+export const LUNGE: Choice = {
+  ...ROW,
+  id: 'dumbbell_reverse_lunge',
+  name: 'Fente arrière avec haltères',
+  needs: 'Deux haltères',
+  equipment: 'dumbbell',
+  one_side: true,
+  last: { sets: 4, amount: 8, weight_kg: 12.5 },
+}
+export const PLANK: Choice = {
+  ...ROW,
+  id: 'plank',
+  name: 'Planche',
+  needs: 'Poids du corps',
+  equipment: 'bodyweight',
+  held: true,
+}
 
 // A warm-up drill of 30 s, then two sets of squats with dumbbells
 export const SESSION: SessionRun = {
@@ -158,4 +205,87 @@ export const SESSION: SessionRun = {
     }),
   ],
   exercises: { squat: exerciseOf({ id: 'squat', name: 'Squat gobelet' }) },
+  replacements: {},
+}
+
+// --- The Renfo page's answer on a made-up Thursday, over the default programme, nothing done yet
+
+const TODAY = '2026-12-10'
+
+export const LABELS = { rectus_femoris_r: 'droit fémoral, côté droit' }
+
+export const KNEE_PAIN = { structure: 'rectus_femoris_r', day: '2026-12-08', pain: 4 }
+
+export const NO_SETS: WeekSets = { from: '2026-12-07', to: '2026-12-13', groups: [], unknown: 0 }
+
+const NO_HISTORY: StrengthHistory = {
+  target: PROGRAM.sessions_per_week,
+  sets: NO_SETS,
+  weeks: [],
+  total: 0,
+  progressions: [],
+  last: null,
+  logged: [],
+}
+
+// As the server builds it, from the programme's own helpers
+export const viewOf = (variant: Variant, change: Partial<StrengthView> = {}): StrengthView => {
+  const pains = change.pains === undefined ? [] : [KNEE_PAIN]
+  const week = (monday: string) =>
+    proposeWeek({
+      program: PROGRAM,
+      week: monday,
+      today: TODAY,
+      variant,
+      days: [],
+      lastBefore: () => null,
+      pains,
+      labelOf: (id) => id,
+    })
+  const weeks = [week('2026-12-07'), week('2026-12-14')] as const
+  const plans = Arr.flatMapNullishOr(PROGRAM.sessions, (session) =>
+    sessionPlan(PROGRAM, session.id, TODAY, variant)
+  )
+  const exercises = Arr.flatMap(plans, (plan) => plan.exercises)
+  return {
+    today: TODAY,
+    variant,
+    program: PROGRAM,
+    saved: false,
+    phase: phaseOn(PROGRAM.phases, TODAY),
+    plans,
+    weeks,
+    calendar: [],
+    next: nextOf(
+      [],
+      pipe(
+        weeks,
+        Arr.flatMap((proposal) => proposal.sessions),
+        Arr.findFirst((session) => session.day >= TODAY),
+        Option.getOrUndefined
+      )
+    ),
+    history: NO_HISTORY,
+    pains: [],
+    pins: [],
+    flags: painFlags(exercises, pains, PROGRAM.pain_rule.threshold),
+    worked: Arr.map([...workedStructures(exercises)], ([structure, role]) => ({ structure, role })),
+    labels: LABELS,
+    loads: {},
+    places: Rec.fromEntries(
+      Arr.map(PROGRAM.sessions, (session) => [
+        session.id,
+        placeOf(
+          session,
+          sessionPlan(PROGRAM, session.id, TODAY, 'gym'),
+          sessionPlan(PROGRAM, session.id, TODAY, 'maison')
+        ),
+      ])
+    ),
+    home: homeViews(pains, PROGRAM.pain_rule.threshold),
+    logged: [],
+    imported: 0,
+    machines: {},
+    ...change,
+  }
 }

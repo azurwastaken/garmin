@@ -50,7 +50,8 @@ import { Stats } from '../stats.ts'
 import { stravaStatus } from '../strava/sync.ts'
 import { moveLibrary } from '../strength/library.ts'
 import type { LibraryQuery } from '../strength/library.ts'
-import type { LogSource } from '../strength/log.ts'
+import type { RunSource } from '../strength/log.ts'
+import { daysApart } from '../strength/program.ts'
 import { Strength } from '../strength/strength.ts'
 import { Tools } from '../tools.ts'
 import { projections as projectionsTo } from '../vision/projections.ts'
@@ -405,7 +406,7 @@ export type StrengthView = Effect.Success<ReturnType<typeof strength>>
 // light: the exercises the morning's lighter version regresses (lighter.ts), else the session as
 // prescribed
 export const strengthRun = (
-  source: LogSource,
+  source: RunSource,
   id: string,
   variant: 'gym' | 'maison',
   light: ReadonlyArray<string> | null
@@ -415,6 +416,10 @@ export type StrengthRunView = Effect.Success<ReturnType<typeof strengthRun>>
 // Every exercise the app runs, with how it is shown done (the exercises' page)
 export const strengthLibrary = Strength.use((service) => service.library)
 export type StrengthLibraryView = Effect.Success<typeof strengthLibrary>
+
+// Every exercise a free session can note, with its last time
+export const strengthChoices = Strength.use((service) => service.choices)
+export type StrengthChoicesView = Effect.Success<typeof strengthChoices>
 
 // The exercise library, by muscle, equipment and words
 export const strengthMoves = (query: LibraryQuery) => Effect.sync(() => moveLibrary(query))
@@ -707,9 +712,12 @@ export const week = (asked: string | undefined) =>
     // The strength history's weeks run up to today's: back to the week asked, none for one to come
     const back = Math.max(daysBetween(monday, mondayOf(today)) / 7, 0)
     const target = on('strength')
-      ? yield* Strength.use((service) => service.history(back + 1)).pipe(
-          Effect.map((history) => ({
+      ? yield* Strength.use((service) =>
+          Effect.all([service.history(back + 1), service.program])
+        ).pipe(
+          Effect.map(([history, { program }]) => ({
             target: history.target,
+            days_apart: daysApart(program),
             done: Arr.findFirst(history.weeks, (count) => count.week === monday).pipe(
               Option.map((count) => count.sessions),
               Option.getOrElse(() => 0)

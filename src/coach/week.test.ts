@@ -635,7 +635,7 @@ describe('weekOf', () => {
         ...ON_PLAN,
         today: day(5),
         goals: { ...goals(3, 5), lever },
-        strength: { target: 2, done: 0 },
+        strength: { target: 2, done: 0, days_apart: 2 },
         protein: {
           target_g: 140,
           days: Arr.map([0, 1, 2], (offset) => ({ day: day(offset), protein_g: 90 })),
@@ -652,7 +652,7 @@ describe('weekOf', () => {
     })
 
     test('asks for the strength sessions the days left no longer hold', () => {
-      const none = { ...ON_PLAN, strength: { target: 2, done: 0 } }
+      const none = { ...ON_PLAN, strength: { target: 2, done: 0, days_apart: 2 } }
       // Two of them still fit from a Thursday on, a day apart: nothing to change yet
       expect(weekOf(inputsOf({ ...none, today: day(0) })).change?.kind).toBe('go_on')
       expect(weekOf(inputsOf(none)).change?.kind).toBe('go_on')
@@ -662,12 +662,17 @@ describe('weekOf', () => {
         why: '0 sur 2 cette semaine.',
         link: 'strength',
       })
+      // Five a day apart: the Wednesday still holds them, the Thursday four
+      const daily = { ...ON_PLAN, strength: { target: 5, done: 0, days_apart: 1 } }
+      expect(
+        Arr.map([2, 3], (at) => weekOf(inputsOf({ ...daily, today: day(at) })).change?.kind)
+      ).toStrictEqual(['go_on', 'strength'])
       const planned = weekOf(
         inputsOf({
           ...ON_PLAN,
           planned: [...ON_PLAN.planned, plan(day(4), { sport: 'strength_training' })],
           activities: [...ON_PLAN.activities, run(day(1), { sport: 'strength_training' })],
-          strength: { target: 2, done: 1 },
+          strength: { target: 2, done: 1, days_apart: 2 },
         })
       )
       expect(planned.change?.kind).toBe('go_on')
@@ -676,7 +681,7 @@ describe('weekOf', () => {
         inputsOf({
           ...ON_PLAN,
           planned: [...ON_PLAN.planned, plan(day(4), { sport: 'strength_training' })],
-          strength: { target: 2, done: 1 },
+          strength: { target: 2, done: 1, days_apart: 2 },
         })
       )
       expect(logged.change?.kind).toBe('go_on')
