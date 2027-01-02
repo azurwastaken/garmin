@@ -3,7 +3,7 @@ import { AsyncResult } from 'effect/reactivity'
 import { Head, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
-import type { ActivityView, StrengthView } from '../../api/views.ts'
+import type { ActivityView } from '../../api/views.ts'
 import {
   duration,
   fmt,
@@ -27,7 +27,7 @@ import { PointHint, RaceMap, RaceMapHint } from '../map/race-map.ts'
 import { minuteIndexAt, pointAtTime } from '../map/track-time.ts'
 import { GetActivity } from '../queries/get-activity.ts'
 import { GetSettings } from '../queries/get-settings.ts'
-import { GetStrength } from '../queries/get-strength.ts'
+import { GetStrengthLifts } from '../queries/get-strength-lifts.ts'
 import { AppRoute } from '../routes.ts'
 
 import { Fact, sportIcon, timeSaid } from './activities-page.ts'
@@ -446,57 +446,12 @@ const Intensity = <M>(h: Html.H<M>, zones: Zones) =>
     })
   )
 
-type StrengthHistory = StrengthView['history']
-type ProgressPoint = StrengthHistory['progressions'][number]['points'][number]
-
-// An exercise's sets in a session, as its progression keeps them
-const pointSaid = (point: ProgressPoint) =>
-  Arr.join(
-    Arr.filter(
-      [
-        plural(point.sets, 'série'),
-        point.reps > 0 ? plural(point.reps, 'répétition') : null,
-        point.reps === 0 && point.seconds > 0 ? `${fmt(point.seconds)} s` : null,
-        point.top_kg === null ? null : `jusqu’à ${fmt(point.top_kg, 1)} kg`,
-      ],
-      (part) => part !== null
-    ),
-    ', '
-  )
-
-// The exercises of a strength session: the watch's sets when it is the last session, else what
-// each exercise's progression keeps of it, else what the logbook holds for its day
-export const exercisesOf = (
-  strength: Pick<StrengthView, 'history' | 'logged'>,
-  id: number,
-  day: string
-): {
-  readonly from: 'watch' | 'log'
-  readonly exercises: ReadonlyArray<{ readonly name: string; readonly summary: string }>
-} => {
-  const { last, progressions } = strength.history
-  if (last?.activity.id === id) {
-    return {
-      from: 'watch',
-      exercises: Arr.map(last.exercises, ({ name, summary }) => ({ name, summary })),
-    }
-  }
-  const kept = Arr.flatMap(progressions, (progression) =>
-    Arr.map(
-      Arr.filter(progression.points, (point) => point.activity_id === id),
-      (point) => ({ name: progression.name, summary: pointSaid(point) })
-    )
-  )
-  if (kept.length > 0) {
-    return { from: 'watch', exercises: kept }
-  }
-  return {
-    from: 'log',
-    exercises: Arr.flatMap(strength.logged, (logged) =>
-      logged.day === day ? logged.exercises : []
-    ),
-  }
-}
+// Who noted a session's exercises
+const NOTED_BY = {
+  hevy: 'Notés dans Hevy.',
+  log: 'Notés dans Renfo.',
+  watch: 'Notés par ta montre.',
+} as const
 
 // The exercises of a strength session, from the Renfo part
 const StrengthDone = Html.component({
@@ -504,19 +459,20 @@ const StrengthDone = Html.component({
   props: Schema.Struct({ id: Schema.Finite, day: Schema.String }),
   model: Schema.Struct({}),
   message: Schema.Never,
-  queries: { strength: { query: GetStrength, args: () => ({ variant: 'gym' as const }) } },
+  queries: {
+    lifts: { query: GetStrengthLifts, args: ({ props }) => ({ id: props.id, day: props.day }) },
+  },
 }).make({
   init: () => ({}),
   update: ($) => $.model,
   view: (h) =>
     h.section.class('card', 'session-exercises').children(
       h.h2('Exercices'),
-      AsyncResult.match(h.queries.strength, {
+      AsyncResult.match(h.queries.lifts, {
         onInitial: () => h.p.class('muted').children('Chargement…'),
         onFailure: () => h.p.attr('role', 'alert').children('Les exercices ne se chargent pas.'),
-        onSuccess: ({ value }) => {
-          const { from, exercises } = exercisesOf(value, h.props.id, h.props.day)
-          return exercises.length === 0
+        onSuccess: ({ value: { from, exercises } }) =>
+          exercises.length === 0
             ? h.p
                 .class('note')
                 .children(
@@ -536,11 +492,8 @@ const StrengthDone = Html.component({
                         )
                     )
                   ),
-                h.p
-                  .class('note', 'muted')
-                  .children(from === 'watch' ? 'Notés par ta montre.' : 'Notés dans Renfo.'),
-              ]
-        },
+                h.p.class('note', 'muted').children(NOTED_BY[from]),
+              ],
       })
     ),
 })
@@ -558,15 +511,15 @@ const StrengthLead = Html.component({
   }),
   model: Schema.Struct({}),
   message: Schema.Never,
-  queries: { strength: { query: GetStrength, args: () => ({ variant: 'gym' as const }) } },
+  queries: {
+    lifts: { query: GetStrengthLifts, args: ({ props }) => ({ id: props.id, day: props.day }) },
+  },
 }).make({
   init: () => ({}),
   update: ($) => $.model,
   view: (h) => {
-    const { strength } = h.queries
-    const exercises = AsyncResult.isSuccess(strength)
-      ? exercisesOf(strength.value, h.props.id, h.props.day).exercises.length
-      : 0
+    const { lifts } = h.queries
+    const exercises = AsyncResult.isSuccess(lifts) ? lifts.value.exercises.length : 0
     return h.p.class('lead').children(unbroken(strengthLead(h.props, exercises)))
   },
 })

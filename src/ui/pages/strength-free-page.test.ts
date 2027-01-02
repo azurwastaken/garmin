@@ -277,14 +277,14 @@ describe('a free session', () => {
           refusals -= 1
           return refusals < 0
             ? Effect.void
-            : Effect.fail(new Refused({ status: 500, message: 'Le disque est plein.' }))
+            : Effect.fail(new Refused({ status: 500, message: 'An error has occurred' }))
         }),
     })
     return Effect.gen(function* () {
       const play = yield* opened
       yield* add(play, ROW)
       yield* play.click(button('Terminer la séance'))
-      yield* play.expect(alert).toHaveText('Le disque est plein.')
+      yield* play.expect(alert).toHaveText('Le serveur ne répond pas.')
       yield* play.click(button('Retirer Tirage à la barre'))
       yield* play.click(button('Annuler'))
       yield* play.expect(alert).toBeAbsent()

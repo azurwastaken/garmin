@@ -1,5 +1,5 @@
-import { Array as Arr, Layer, Schema } from 'effect'
-import { Command, Component, Head, UiSchema } from 'effect/ui'
+import { Array as Arr, Schema } from 'effect'
+import { Command, Head, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { plural } from '../../format.ts'
@@ -9,8 +9,7 @@ import { lastRead } from '../last-read.ts'
 import { GoTo, Leave } from '../leave.ts'
 import { GetStrength } from '../queries/get-strength.ts'
 import { AppRoute } from '../routes.ts'
-import { failureOf } from '../rpc.ts'
-import { Back, PageHead } from '../strength/gym-parts.ts'
+import { Back, PageHead, whyOf } from '../strength/gym-parts.ts'
 import { SaveWeekly } from '../strength/save-weekly.ts'
 
 // The one thing of the programme chosen here, its sessions a week; the rest is agreed with Claude.
@@ -34,7 +33,7 @@ const WeeklyPageMessage = UiSchema.TaggedEnum({
   ClickedCancel: {},
 })
 
-const StrengthWeeklyPageNoDeps = Html.component({
+export const StrengthWeeklyPage = Html.component({
   name: 'StrengthWeeklyPage',
   props: Schema.Struct({ route: AppRoute.subset(['StrengthWeekly']) }),
   model: Schema.Struct({ stage: WeeklyStage }),
@@ -58,7 +57,7 @@ const StrengthWeeklyPageNoDeps = Html.component({
                 Command.match({
                   onSuccess: () => WeeklyPageMessage.SucceededSaveWeekly(),
                   onFailure: (error) =>
-                    WeeklyPageMessage.FailedSaveWeekly({ reason: failureOf(error) }),
+                    WeeklyPageMessage.FailedSaveWeekly({ reason: whyOf(error) }),
                 })
               )
             ),
@@ -129,7 +128,3 @@ const StrengthWeeklyPageNoDeps = Html.component({
     )
   },
 })
-
-export const StrengthWeeklyPage = StrengthWeeklyPageNoDeps.pipe(
-  Component.provide(Layer.mergeAll(SaveWeekly.layer, Leave.layer, GoTo.layer))
-)

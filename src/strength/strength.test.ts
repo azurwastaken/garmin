@@ -315,6 +315,7 @@ layer(TestLayer)('one movement, whatever the id it was noted under', (test) => {
       expect(run?.exercises['developpe_couche']?.advice.last).toStrictEqual({
         day: '1969-12-29',
         summary: '3 × 10 à 60 kg',
+        old: false,
       })
     })
   )

@@ -140,6 +140,7 @@ layer(TestLayer)('Logbook', (test) => {
         expect(run?.exercises['wall_sit']?.advice.last).toStrictEqual({
           day: '1970-01-01',
           summary: '45 s',
+          old: false,
         })
         expect(
           yield* Strength.use((strength) => strength.run('home', 'nope', 'maison', null))

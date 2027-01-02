@@ -9,16 +9,28 @@ import {
   Option,
   Path,
   Record as Rec,
+  Result,
   Schema,
   Semaphore,
 } from 'effect'
+import type { SqlError } from 'effect/sql'
 
 import { instantOf } from '../caffeine/intake.ts'
 import type { Instant } from '../caffeine/intake.ts'
+import { Database } from '../db.ts'
 import { writeAtomic } from '../files.ts'
 import { Ingest } from '../ingest.ts'
+import { ChangeRefused, jsonFiles } from '../json-files.ts'
+import type { Unreadable } from '../json-files.ts'
 
-import { logPath, MACHINES_PATH, MachinesJson, SessionLogJson } from './log.ts'
+import {
+  HEVY_PATH,
+  HevyFileJson,
+  logPath,
+  MACHINES_PATH,
+  MachinesJson,
+  SessionLogJson,
+} from './log.ts'
 import type { Machine, Machines, SessionLog } from './log.ts'
 
 // The logbook's writer (the session player of the Renfo page): a session done is written to its
@@ -51,8 +63,21 @@ export class Logbook extends Context.Service<
   {
     // The session as written
     readonly save: (input: SessionLog) => Effect.Effect<SessionLog, LogRefused>
-    // The session removed
+    // The session removed: its own file, else the import's without it
     readonly remove: (time: Instant) => Effect.Effect<SessionLog, LogNotFound>
+    // Sessions brought from elsewhere, all or none: the plan sees the days noted under the lock a
+    // session saved waits for
+    readonly bring: <A>(
+      plan: (noted: ReadonlySet<string>) => {
+        readonly add: ReadonlyArray<SessionLog>
+        readonly answer: A
+      }
+    ) => Effect.Effect<A, ChangeRefused | Unreadable | SqlError.SqlError>
+    // Every session brought leaves, those noted here stay; refused when the table has another number
+    // than the one asked. How many left
+    readonly takeBack: (
+      asked: number
+    ) => Effect.Effect<number, ChangeRefused | Unreadable | SqlError.SqlError>
     // Every machine's settings; none without the file, an unreadable file logged and read as none
     readonly machines: Effect.Effect<Machines>
     // One exercise's settings replaced (null: forgotten); every machine's after
@@ -70,6 +95,8 @@ export class Logbook extends Context.Service<
       const ingest = yield* Ingest
       const dataDir = yield* Config.String('DATA_DIR')
       const lock = yield* Semaphore.make(1)
+      const { sql } = yield* Database
+      const brought = yield* jsonFiles(HevyFileJson)
       const machinesFile = path.join(dataDir, MACHINES_PATH)
 
       const fileOf = (time: Instant) => path.join(dataDir, logPath(time))
@@ -141,12 +168,78 @@ export class Logbook extends Context.Service<
           Effect.gen(function* () {
             const text = yield* fs.readFileString(fileOf(time)).pipe(Effect.option)
             const saved = Option.flatMap(text, decodeFile)
-            if (Option.isNone(saved)) {
-              return yield* new LogNotFound({ message: `No strength session at ${time}.` })
-            }
-            yield* fs.remove(fileOf(time)).pipe(Effect.orDie)
+            const gone = Option.isSome(saved)
+              ? yield* Effect.as(Effect.orDie(fs.remove(fileOf(time))), saved.value)
+              : yield* withoutBrought(time)
             yield* reingest
-            return saved.value
+            return gone
+          })
+        )
+      })
+
+      // The import's file without one of its sessions
+      const withoutBrought = (time: Instant) =>
+        brought
+          .update(HEVY_PATH, (current) => {
+            const [[gone], kept] = Arr.partition(current?.sessions ?? [], (log) =>
+              log.time === time ? Result.succeed(log) : Result.fail(log)
+            )
+            return gone === undefined
+              ? Result.fail('Cette séance n’est plus dans le carnet.')
+              : Result.succeed({ next: { sessions: kept }, answer: gone })
+          })
+          .pipe(Effect.mapError(({ message }) => new LogNotFound({ message })))
+
+      const notedDays = Effect.map(
+        sql<{ day: string }>`SELECT DISTINCT day FROM strength_log`,
+        (rows) => new Set(Arr.map(rows, ({ day }) => day))
+      )
+
+      const bring = Effect.fn('Logbook.bring')(function* <A>(
+        plan: (noted: ReadonlySet<string>) => {
+          readonly add: ReadonlyArray<SessionLog>
+          readonly answer: A
+        }
+      ) {
+        return yield* lock.withPermits(1)(
+          Effect.gen(function* () {
+            yield* ingest.run()
+            const { add, answer } = plan(yield* notedDays)
+            if (add.length > 0) {
+              yield* brought.update(HEVY_PATH, (current) =>
+                Result.succeed({
+                  next: { sessions: [...(current?.sessions ?? []), ...add] },
+                  answer: null,
+                })
+              )
+              yield* reingest
+            }
+            return answer
+          })
+        )
+      })
+
+      const importedCount = Effect.map(
+        sql<{ sessions: number }>`SELECT count(DISTINCT session_time) AS sessions FROM strength_log
+          WHERE source = 'hevy'`,
+        ([row]) => row?.sessions ?? 0
+      )
+
+      // Under the same lock, the number the page said is the number there is
+      const takeBack = Effect.fn('Logbook.takeBack')(function* (asked: number) {
+        return yield* lock.withPermits(1)(
+          Effect.gen(function* () {
+            yield* ingest.run()
+            if ((yield* importedCount) !== asked) {
+              return yield* new ChangeRefused({
+                message: 'L’import a changé entre-temps. Vérifie le nombre de séances.',
+              })
+            }
+            yield* brought.update(HEVY_PATH, () =>
+              Result.succeed({ next: { sessions: [] }, answer: null })
+            )
+            yield* reingest
+            return asked
           })
         )
       })
@@ -183,7 +276,7 @@ export class Logbook extends Context.Service<
         )
       })
 
-      return Logbook.of({ save, remove, machines, setMachine })
+      return Logbook.of({ save, remove, bring, takeBack, machines, setMachine })
     })
   )
 }

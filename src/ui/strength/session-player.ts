@@ -14,7 +14,7 @@ import { Html, HtmlCommand } from 'effect/ui/html'
 
 import { Json } from '../../api/rpcs.ts'
 import { instantOf } from '../../caffeine/intake.ts'
-import { duration, fmt, plural, unbroken } from '../../format.ts'
+import { duration, fmt, fullDate, plural, unbroken } from '../../format.ts'
 import { clipUrl } from '../../strength/demos.ts'
 import { PLACE_LABEL } from '../../strength/dose.ts'
 import { lightSearch } from '../../strength/lighter.ts'
@@ -35,6 +35,7 @@ import { failureOf } from '../rpc.ts'
 
 import { Demonstration } from './demo-view.ts'
 import { Device } from './device.ts'
+import { Note } from './gym-parts.ts'
 import { MachineNote } from './machine-note.ts'
 import { Move3D } from './move-3d.ts'
 import { MoveVideoLink } from './move-video-link.ts'
@@ -672,6 +673,26 @@ const SwapWarning = <M>(h: Html.H<M>, exercise: RunExercise) => {
     )
 }
 
+// The last time a load was put on, when too long ago to start from it (loads.ts)
+const oldOf = ({ advice }: RunExercise) =>
+  advice.step_kg !== null && advice.last?.old === true ? advice.last : null
+
+// Its day, then how to choose a load again
+const OldLoad = <M>(h: Html.H<M>, exercise: RunExercise) => {
+  const old = oldOf(exercise)
+  return (
+    old !== null &&
+    h.div
+      .class('player-old')
+      .children(
+        h.p
+          .class('kicker')
+          .children(Icon(h, 'history', 16), `Dernière fois · ${fullDate(old.day)}`),
+        h.p.class('dose-text').children(unbroken(exercise.advice.why))
+      )
+  )
+}
+
 const REPLACED = 'Remplacé pour cette séance.'
 
 // At the gym what is missing is the machine
@@ -713,14 +734,13 @@ const SwapList = Def.fragment((h, model: Model, asked: string) => {
               )
             )
           )
-        : h.p
-            .class('gym-note')
-            .children(
-              Icon(h, 'info', 18),
-              spared
-                ? 'Les autres exercices chargent une zone douloureuse.'
-                : 'Aucun autre exercice compatible avec ton matériel.'
-            ),
+        : Note(
+            h,
+            'info',
+            spared
+              ? 'Les autres exercices chargent une zone douloureuse.'
+              : 'Aucun autre exercice compatible avec ton matériel.'
+          ),
       h.button
         .attr('type', 'button')
         .class('game-link')
@@ -730,7 +750,46 @@ const SwapList = Def.fragment((h, model: Model, asked: string) => {
   )
 })
 
-const Work = Def.fragment((h, model: Model, current: NonNullable<ReturnType<typeof currentOf>>) => {
+type Current = NonNullable<ReturnType<typeof currentOf>>
+
+// What a set was: its load, its repetitions, how it felt
+const Inputs = Def.fragment(
+  (h, { advice }: RunExercise, { step, entry }: Pick<Current, 'entry' | 'step'>) =>
+    h.div.class('player-inputs').children(
+      advice.step_kg !== null &&
+        Stepper(h, {
+          label: `Charge${advice.per_hand ? ' par main' : ''} (${EQUIPMENT_LABEL[advice.equipment]})`,
+          value: entry.kg,
+          step: advice.step_kg,
+          unit: 'kg',
+          onChange: (kg) => SessionPlayerMessage.UpdatedKg({ kg }),
+          big: true,
+        }),
+      step.reps !== null &&
+        Stepper(h, {
+          label: 'Répétitions faites',
+          value: entry.reps,
+          step: 1,
+          unit: 'reps',
+          onChange: (reps) => SessionPlayerMessage.UpdatedReps({ reps }),
+          big: true,
+        }),
+      h.div
+        .class('player-effort')
+        .attrs({ role: 'group', 'aria-label': 'Ressenti de la série' })
+        .children(
+          Arr.map(EFFORTS, (effort) =>
+            h.button
+              .key(effort)
+              .attrs({ type: 'button', 'aria-pressed': `${entry.effort === effort}` })
+              .on('click', SessionPlayerMessage.ClickedEffort({ effort }))
+              .children(EFFORT_LABEL[effort])
+          )
+        )
+    )
+)
+
+const Work = Def.fragment((h, model: Model, current: Current) => {
   const session = sessionOf(h.props, model)
   const { run } = model
   const { step, exercise, timed, target, entry } = current
@@ -762,6 +821,7 @@ const Work = Def.fragment((h, model: Model, current: NonNullable<ReturnType<type
       exercise !== undefined && SwapWarning(h, exercise),
       step.stands_for !== undefined &&
         h.p.class('status').children(Icon(h, 'circle-check', 17), REPLACED),
+      step.logged && exercise !== undefined && OldLoad(h, exercise),
       canReplace(session, run) &&
         h.button
           .ref(Swap)
@@ -770,40 +830,7 @@ const Work = Def.fragment((h, model: Model, current: NonNullable<ReturnType<type
           .on('click', SessionPlayerMessage.ClickedReplace())
           .children(Icon(h, 'arrow-left-right', 18), swapWords(session).ask),
       timed && Ring(h, left, target, 'Temps restant'),
-      step.logged &&
-        exercise !== undefined &&
-        h.div.class('player-inputs').children(
-          exercise.advice.step_kg !== null &&
-            Stepper(h, {
-              label: `Charge${exercise.advice.per_hand ? ' par main' : ''} (${EQUIPMENT_LABEL[exercise.advice.equipment]})`,
-              value: entry.kg,
-              step: exercise.advice.step_kg,
-              unit: 'kg',
-              onChange: (kg) => SessionPlayerMessage.UpdatedKg({ kg }),
-              big: true,
-            }),
-          step.reps !== null &&
-            Stepper(h, {
-              label: 'Répétitions faites',
-              value: entry.reps,
-              step: 1,
-              unit: 'reps',
-              onChange: (reps) => SessionPlayerMessage.UpdatedReps({ reps }),
-              big: true,
-            }),
-          h.div
-            .class('player-effort')
-            .attrs({ role: 'group', 'aria-label': 'Ressenti de la série' })
-            .children(
-              Arr.map(EFFORTS, (effort) =>
-                h.button
-                  .key(effort)
-                  .attrs({ type: 'button', 'aria-pressed': `${entry.effort === effort}` })
-                  .on('click', SessionPlayerMessage.ClickedEffort({ effort }))
-                  .children(EFFORT_LABEL[effort])
-              )
-            )
-        )
+      step.logged && exercise !== undefined && Inputs(h, exercise, { step, entry })
     ),
     h.div
       .class('player-help')
@@ -811,7 +838,7 @@ const Work = Def.fragment((h, model: Model, current: NonNullable<ReturnType<type
         h.p.class('note', 'player-cue').children(step.cue),
         step.logged &&
           exercise !== undefined && [
-            exercise.advice.last !== null &&
+            exercise.advice.last?.old === false &&
               h.p
                 .class('note', 'muted')
                 .children(`Dernière fois : ${exercise.advice.last.summary}`),
@@ -819,7 +846,12 @@ const Work = Def.fragment((h, model: Model, current: NonNullable<ReturnType<type
               exercise.advice.equipment === 'machine' &&
               MachineNote(h, { key: exercise.id, props: { exercise: latest ?? exercise } }),
           ],
-        exercise !== undefined && More(h, exercise, step.logged && exercise.advice.step_kg !== null)
+        exercise !== undefined &&
+          More(
+            h,
+            exercise,
+            step.logged && exercise.advice.step_kg !== null && oldOf(exercise) === null
+          )
       ),
     // The one action of the screen, at the thumb
     h.div.class('player-actions').children(
@@ -852,7 +884,7 @@ const Now = Def.fragment(
     model: Model,
     at: {
       readonly session: SessionRun
-      readonly current: NonNullable<ReturnType<typeof currentOf>>
+      readonly current: Current
       readonly mark: RecordMark | null
     }
   ) => {

@@ -5,10 +5,9 @@ import { Html } from 'effect/ui/html'
 
 import { fmt, shortDate, spanWords } from '../../format.ts'
 import type { MuscleSets, WeekSets } from '../../strength/week-sets.ts'
-import { Icon } from '../kit/icons.ts'
 import { lastRead, TitleAlone } from '../last-read.ts'
 import { GetStrength } from '../queries/get-strength.ts'
-import { PageHead, ToRenfo } from '../strength/gym-parts.ts'
+import { Note, PageHead, ToRenfo } from '../strength/gym-parts.ts'
 import { seriesWord, unknownSetsWords } from '../strength/words.ts'
 
 // The week's sets by muscle, the most first: what was done, never against a target
@@ -37,7 +36,7 @@ const Bars = <M>(h: Html.H<M>, { groups, unknown }: WeekSets) => {
       groups.length === 0 &&
         unknown === 0 &&
         h.p.class('dose-text').children('Pas encore de série cette semaine.'),
-      unknown > 0 && h.p.class('gym-note').children(Icon(h, 'info', 18), unknownSetsWords(unknown)),
+      unknown > 0 && Note(h, 'info', unknownSetsWords(unknown)),
       groups.length > 0 &&
         h.p
           .class('sub')

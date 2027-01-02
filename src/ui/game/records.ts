@@ -44,32 +44,44 @@ const GoalCard = <M>(h: Html.H<M>, record: GoalRecords, isFirst: boolean) => {
 
 const kilos = (load: number | null) => (load === null ? '–' : `${fmt(load, 1)} kg`)
 
-const Lifts = <M>(h: Html.H<M>, lifts: ReadonlyArray<LiftRecord>) =>
-  h.div
+const LiftTable = <M>(h: Html.H<M>, lifts: ReadonlyArray<LiftRecord>) =>
+  h.table(
+    h.thead(
+      h.tr(
+        Arr.map(['Exercice', 'Charge', 'Force estimée'], (title) =>
+          h.th.key(title).attr('scope', 'col').children(title)
+        )
+      )
+    ),
+    h.tbody(
+      Arr.map(lifts, ({ key, name, top_kg, e1rm_kg }) =>
+        h.tr
+          .key(key)
+          .children(
+            h.th.attr('scope', 'row').children(name),
+            h.td(kilos(top_kg)),
+            h.td(kilos(e1rm_kg))
+          )
+      )
+    )
+  )
+
+// The heaviest lifts, shown before the fold
+const SHOWN = 10
+
+const Lifts = <M>(h: Html.H<M>, lifts: ReadonlyArray<LiftRecord>) => {
+  // One or two more are not worth a fold
+  const [first, others] = Arr.splitAt(lifts, lifts.length > SHOWN + 2 ? SHOWN : lifts.length)
+  return h.div
     .key('lifts')
     .class('card game-records')
     .children(
       h.h2('Renfo'),
-      h.table(
-        h.thead(
-          h.tr(
-            Arr.map(['Exercice', 'Charge', 'Force estimée'], (title) =>
-              h.th.key(title).attr('scope', 'col').children(title)
-            )
-          )
-        ),
-        h.tbody(
-          Arr.map(lifts, ({ key, name, top_kg, e1rm_kg }) =>
-            h.tr
-              .key(key)
-              .children(
-                h.th.attr('scope', 'row').children(name),
-                h.td(kilos(top_kg)),
-                h.td(kilos(e1rm_kg))
-              )
-          )
-        )
-      ),
+      LiftTable(h, first),
+      others.length > 0 &&
+        Fold(h, { icon: null, words: `Les ${fmt(others.length)} autres mouvements` }, [
+          LiftTable(h, others),
+        ]),
       Fold(h, { icon: null, words: `Que signifie ${quoted('force estimée')} ?` }, [
         h.p
           .class('dose-text')
@@ -78,6 +90,7 @@ const Lifts = <M>(h: Html.H<M>, lifts: ReadonlyArray<LiftRecord>) =>
           ),
       ])
     )
+}
 
 export const Records = <M>(h: Html.H<M>, { goals, lifts }: GameView['records']) => [
   ...Arr.map(goals, (record, index) => GoalCard(h, record, index === 0)),

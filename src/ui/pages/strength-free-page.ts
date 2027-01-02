@@ -3,7 +3,6 @@ import {
   Clock,
   Effect,
   Equal,
-  Layer,
   Option,
   pipe,
   Result,
@@ -27,7 +26,6 @@ import { lastRead, TitleAlone } from '../last-read.ts'
 import { GoTo, Leave } from '../leave.ts'
 import { GetStrengthChoices } from '../queries/get-strength-choices.ts'
 import { AppRoute } from '../routes.ts'
-import { failureOf } from '../rpc.ts'
 import { Device } from '../strength/device.ts'
 import { foundWords } from '../strength/exercises.ts'
 import {
@@ -50,7 +48,7 @@ import {
   wrongWords,
 } from '../strength/free.ts'
 import type { Block, Draft } from '../strength/free.ts'
-import { Back, PageHead, Title, ToRenfo } from '../strength/gym-parts.ts'
+import { Back, Note, PageHead, Title, ToRenfo, whyOf } from '../strength/gym-parts.ts'
 import { Credit } from '../strength/movekit-credit.ts'
 import { SaveSession } from '../strength/save-session.ts'
 
@@ -275,12 +273,11 @@ const Controls = (h: H, stage: Extract<Stage, { readonly _tag: 'Noting' | 'Savin
   const open = takesMore(draft, now)
   return [
     !open &&
-      h.p
-        .class('gym-note')
-        .children(
-          Icon(h, 'clock-3', 18),
-          'Le dernier ajout remonte à plus de 4\u00A0h. Termine cette séance pour en commencer une nouvelle.'
-        ),
+      Note(
+        h,
+        'clock-3',
+        'Le dernier ajout remonte à plus de 4\u00A0h. Termine cette séance pour en commencer une nouvelle.'
+      ),
     ErrorLine(h, stage._tag === 'Noting' ? stage.refused : null),
     h.div.class('gym-actions').children(
       open &&
@@ -463,7 +460,7 @@ const Sets = (h: H, choice: Choice, stage: Stage) => {
   ]
 }
 
-const StrengthFreePageNoDeps = Html.component({
+export const StrengthFreePage = Html.component({
   name: 'StrengthFreePage',
   props: Schema.Struct({ route: AppRoute.subset(['StrengthFree']) }),
   model: Schema.Struct({ stage: FreeStage, text: Schema.String }),
@@ -539,8 +536,7 @@ const StrengthFreePageNoDeps = Html.component({
               SaveSession.make(logOf(draft)).pipe(
                 Command.match({
                   onSuccess: () => FreePageMessage.SucceededSaveSession(),
-                  onFailure: (error) =>
-                    FreePageMessage.FailedSaveSession({ reason: failureOf(error) }),
+                  onFailure: (error) => FreePageMessage.FailedSaveSession({ reason: whyOf(error) }),
                 })
               )
             ),
@@ -579,7 +575,3 @@ const StrengthFreePageNoDeps = Html.component({
     )
   },
 })
-
-export const StrengthFreePage = StrengthFreePageNoDeps.pipe(
-  Component.provide(Layer.mergeAll(SaveSession.layer, Leave.layer, GoTo.layer))
-)

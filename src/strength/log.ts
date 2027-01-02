@@ -84,64 +84,104 @@ export type SavedLog = typeof SavedLogJson.Type
 export const logPath = (time: Instant) =>
   `strength/log/${Str.slice(time, 0, 4)}/${Str.replaceAll(time, ':', '-')}.json`
 
+// The sessions brought from Hevy, in one file of data/: added to at once, taken back at once
+export const HEVY_PATH = 'strength/hevy.json'
+export const HevyFileJson = Schema.Struct({ sessions: Schema.Array(SessionLogJson) })
+
+// What was said of the names an export has to ask: each an exercise, or null to keep it
+export const ChosenJson = Schema.Record(Schema.String, Schema.NullOr(ExerciseId))
+export type Chosen = typeof ChosenJson.Type
+
 const decodeLog = Schema.decodeUnknownOption(SessionLogJson)
+const decodeHevy = Schema.decodeUnknownOption(HevyFileJson)
 
 export type LogRow = StrengthLogRow
 
-// One file's rows, its day the Paris day it started; a file not named by its time is refused, so
-// the key stays unique and every session can be deleted by its time
-const rowsOf = (file: {
+const sessionRows = (log: SessionLog): Array<LogRow> => {
+  const day = parisWall(Date.parse(log.time)).day
+  return Arr.map(log.sets, (set, idx) => ({
+    session_time: log.time,
+    idx,
+    day,
+    finished: log.finished,
+    source: log.source,
+    session: log.session,
+    title: log.title,
+    exercise: set.exercise,
+    name: set.name,
+    set_no: set.set,
+    side: set.side,
+    reps: set.reps,
+    weight_kg: set.weight_kg,
+    seconds: set.seconds,
+    effort: set.effort,
+    target_reps: set.target_reps,
+    target_seconds: set.target_seconds,
+    target_kg: set.target_kg,
+    equipment: set.equipment,
+  }))
+}
+
+interface LogFile {
   readonly path: string
   readonly json: Option.Option<unknown>
-}): Result.Result<Array<LogRow>, string> =>
+}
+
+// A session followed here: a file of its own, named by its time, so that it is deleted by it
+const followedIn = (file: LogFile): Result.Result<SessionLog, string> =>
   Option.match(Option.flatMap(file.json, decodeLog), {
     onNone: () => Result.fail('not a strength session'),
-    onSome: (log) => {
-      if (logPath(log.time) !== file.path) {
-        return Result.fail(`not a strength session: its name is not its time (${log.time})`)
-      }
-      const day = parisWall(Date.parse(log.time)).day
-      return Result.succeed(
-        Arr.map(log.sets, (set, idx) => ({
-          session_time: log.time,
-          idx,
-          day,
-          finished: log.finished,
-          source: log.source,
-          session: log.session,
-          title: log.title,
-          exercise: set.exercise,
-          name: set.name,
-          set_no: set.set,
-          side: set.side,
-          reps: set.reps,
-          weight_kg: set.weight_kg,
-          seconds: set.seconds,
-          effort: set.effort,
-          target_reps: set.target_reps,
-          target_seconds: set.target_seconds,
-          target_kg: set.target_kg,
-          equipment: set.equipment,
-        }))
+    onSome: (log) =>
+      logPath(log.time) === file.path
+        ? Result.succeed(log)
+        : Result.fail(`not a strength session: its name is not its time (${log.time})`),
+  })
+
+// Hevy's sessions but those whose instant a session followed here has: two of one instant would
+// stop the ingest
+const broughtIn = (
+  file: LogFile,
+  taken: ReadonlySet<string>
+): { readonly sessions: ReadonlyArray<SessionLog>; readonly refused: string | null } =>
+  Option.match(Option.flatMap(file.json, decodeHevy), {
+    onNone: () => ({ sessions: [], refused: 'not an import of Hevy' }),
+    onSome: ({ sessions }) => {
+      const [free, clashing] = Arr.partition(sessions, (log) =>
+        taken.has(log.time) ? Result.fail(log.time) : Result.succeed(log)
       )
+      return {
+        sessions: Arr.dedupeWith(free, (one, other) => one.time === other.time),
+        refused:
+          clashing.length === 0
+            ? null
+            : `left out, a session followed here has their instant: ${Arr.join(clashing, ', ')}`,
+      }
     },
   })
 
 // The strength_log table from the session files read (the ingest's part without I/O), and why
 // each refused file was
-export const logRows = (
-  files: ReadonlyArray<{ readonly path: string; readonly json: Option.Option<unknown> }>
-) => {
-  const outcomes = Arr.map(files, (file) => [file.path, rowsOf(file)] as const)
+export const logRows = (files: ReadonlyArray<LogFile>) => {
+  const [followed, brought] = Arr.partition(files, (file) =>
+    file.path === HEVY_PATH ? Result.fail(file) : Result.succeed(file)
+  )
+  const read = Arr.map(followed, (file) => ({ path: file.path, log: followedIn(file) }))
+  const sessions = Arr.flatMap(read, ({ log }) => (Result.isSuccess(log) ? [log.success] : []))
+  const taken = new Set(Arr.map(sessions, ({ time }) => time))
+  const imported = Arr.map(brought, (file) => ({ path: file.path, ...broughtIn(file, taken) }))
   return {
-    rows: Arr.flatMap(outcomes, ([, outcome]) =>
-      Result.isSuccess(outcome) ? outcome.success : []
+    rows: Arr.flatMap(
+      [...sessions, ...Arr.flatMap(imported, (each) => each.sessions)],
+      sessionRows
     ),
-    errors: new Map(
-      Arr.flatMap(outcomes, ([path, outcome]) =>
-        Result.isFailure(outcome) ? [[path, outcome.failure] as const] : []
-      )
-    ),
+    errors: new Map([
+      ...Arr.flatMap(read, ({ path, log }) =>
+        Result.isFailure(log) ? [[path, log.failure] as const] : []
+      ),
+      ...Arr.flatMap(imported, ({ path, refused }) =>
+        refused === null ? [] : [[path, refused] as const]
+      ),
+    ]),
   }
 }
 

@@ -34,8 +34,10 @@ import { SaveSettings, SettingsPage } from './pages/settings-page.ts'
 import { SleepPage } from './pages/sleep-page.ts'
 import { StrengthExercisesPage } from './pages/strength-exercises-page.ts'
 import { StrengthFreePage } from './pages/strength-free-page.ts'
+import { ImportHevy, PreviewHevy, StrengthHevyPage } from './pages/strength-hevy-page.ts'
+import { DeleteSession, StrengthLogPage, TakeBackHevy } from './pages/strength-log-page.ts'
 import { StrengthMusclesPage } from './pages/strength-muscles-page.ts'
-import { DeleteSession, StrengthPage } from './pages/strength-page.ts'
+import { StrengthPage } from './pages/strength-page.ts'
 import { StrengthWeeklyPage } from './pages/strength-weekly-page.ts'
 import { WeekPage } from './pages/week-page.ts'
 import { GetAccess } from './queries/get-access.ts'
@@ -63,11 +65,14 @@ import { GetSettings } from './queries/get-settings.ts'
 import { GetSleep } from './queries/get-sleep.ts'
 import { GetStrengthChoices } from './queries/get-strength-choices.ts'
 import { GetStrengthLibrary } from './queries/get-strength-library.ts'
+import { GetStrengthLifts } from './queries/get-strength-lifts.ts'
 import { GetStrengthMoves } from './queries/get-strength-moves.ts'
 import { GetStrengthRun } from './queries/get-strength-run.ts'
 import { GetStrength } from './queries/get-strength.ts'
 import { GetWeek } from './queries/get-week.ts'
 import { AppRoute } from './routes.ts'
+import { SaveSession } from './strength/save-session.ts'
+import { SaveWeekly } from './strength/save-weekly.ts'
 
 // What a page reads, asked for as soon as the pointer is on its tab: the app waits for it a moment
 // (PATIENCE of app.ts), so that it shows whole rather than empty then full. The framework finds it
@@ -107,6 +112,8 @@ export const prepare = (settings: SettingsJson) =>
     StrengthFree: (route) => [Router.page(StrengthFreePage, { route })],
     StrengthWeekly: (route) => [Router.page(StrengthWeeklyPage, { route })],
     StrengthMuscles: () => [Router.page(StrengthMusclesPage)],
+    StrengthLog: (route) => [Router.page(StrengthLogPage, { route })],
+    StrengthHevy: (route) => [Router.page(StrengthHevyPage, { route })],
     StrengthExercises: () => [Router.page(StrengthExercisesPage)],
     StrengthMoves: () => [],
     Food: (route) => [Router.page(FoodPage, { route })],
@@ -151,6 +158,7 @@ export const PagesLayer = Layer.mergeAll(
   GetStrength.layer,
   GetStrengthChoices.layer,
   GetStrengthLibrary.layer,
+  GetStrengthLifts.layer,
   GetStrengthMoves.layer,
   GetStrengthRun.layer,
   GetToday.layer,
@@ -160,9 +168,14 @@ export const PagesLayer = Layer.mergeAll(
   DeleteSession.layer,
   FollowSync.layer,
   GarminLogout.layer,
+  ImportHevy.layer,
+  PreviewHevy.layer,
   RevokeAccess.layer,
+  SaveSession.layer,
   SaveSettings.layer,
+  SaveWeekly.layer,
   SetGoalState.layer,
   SyncNow.layerStarted,
+  TakeBackHevy.layer,
   WithingsLogout.layer
 )

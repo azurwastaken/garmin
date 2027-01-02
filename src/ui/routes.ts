@@ -100,6 +100,13 @@ export const AppRoute = Route.union({
   // How many sessions a week, and the sets of this one by muscle
   StrengthWeekly: Route.make('/renfo/programme'),
   StrengthMuscles: Route.make('/renfo/muscles'),
+  // The sessions noted, and the question before those of Hevy go; their import, from a file to what it adds
+  StrengthLog: Route.make('/renfo/carnet', {
+    search: { step: Schema.optional(Schema.Literal('remove')) },
+  }),
+  StrengthHevy: Route.make('/renfo/hevy', {
+    search: { step: Schema.optional(Schema.Literals(['preview', 'map', 'duplicates'])) },
+  }),
   StrengthExercises: Route.make('/renfo/exercices'),
   // What the exercise library is asked (see strength/library.ts)
   StrengthMoves: Route.make('/renfo/bibliotheque', {
@@ -158,6 +165,8 @@ export const UNDER: Partial<Record<AppRoute['_tag'], AppRoute['_tag']>> = {
   StrengthFree: 'Strength',
   StrengthWeekly: 'Strength',
   StrengthMuscles: 'Strength',
+  StrengthLog: 'Strength',
+  StrengthHevy: 'Strength',
 }
 
 // The optional part of the app a page belongs to (see features.ts): not found while it is off
@@ -178,6 +187,8 @@ export const FEATURE_OF: Partial<Record<AppRoute['_tag'], Feature>> = {
   StrengthFree: 'strength',
   StrengthWeekly: 'strength',
   StrengthMuscles: 'strength',
+  StrengthLog: 'strength',
+  StrengthHevy: 'strength',
   StrengthExercises: 'strength',
   StrengthMoves: 'strength',
   Food: 'nutrition',

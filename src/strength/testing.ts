@@ -5,7 +5,7 @@ import type { Exercise, StrengthProgram } from './program.ts'
 
 // The default programme and one exercise more, last of its first session: as Claude puts one in, and
 // takes it out again
-const withExercise = (
+export const withExercise = (
   exercise: Pick<Exercise, 'dose' | 'garmin' | 'id' | 'name' | 'primary' | 'secondary'>
 ): StrengthProgram => ({
   ...DEFAULT_PROGRAM,

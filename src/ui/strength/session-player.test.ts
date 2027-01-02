@@ -617,7 +617,7 @@ describe('SessionPlayer', () => {
         threshold: 4,
         regression: 'Squat sur chaise, sans charge.',
       },
-      advice: { last: { day: '2026-03-08', summary: '2 × 10 à 10 kg' } },
+      advice: { last: { day: '2026-03-08', summary: '2 × 10 à 10 kg', old: false } },
     })
     const device = deviceOf({ store: { [STORE]: jsonOf(atSquats) } })
     return Effect.gen(function* () {
@@ -654,6 +654,36 @@ describe('SessionPlayer', () => {
       yield* play.expect(Locator.className('player-target')).toHaveText(target)
       const said = play.expect(Locator.className('player-tempo'))
       yield* words === null ? said.toBeAbsent() : said.toHaveText(words)
+    }).pipe(over(hostOf(apiOf({}), device)))
+  })
+
+  test.effect('gives the day of a load too old to go by, and how to choose again', () => {
+    const squat = exerciseOf({
+      id: 'squat',
+      name: 'Squat gobelet',
+      advice: {
+        kg: null,
+        why: 'Choisis une charge que tu pourrais soulever 12 fois.',
+        last: { day: '2025-03-12', summary: '3 × 10 à 12 kg', old: true },
+      },
+    })
+    const device = deviceOf({ store: { [STORE]: jsonOf(atSquats) } })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SessionPlayer, {
+        session: { ...SESSION, exercises: { squat } },
+      })
+      yield* play
+        .expect(Locator.className('player-old'))
+        .toHaveText(
+          'Dernière fois · 12 mars 2025Choisis une charge que tu pourrais soulever 12 fois.'
+        )
+      // Neither what was lifted then, nor the same words again in the fold
+      yield* play.expect(Locator.text('12 kg', { exact: false })).toBeAbsent()
+      yield* play
+        .expect(Locator.className('player-more'))
+        .toHaveText(
+          'Plus facile, plus dur, musclesPlus facile. Sans charge.Plus dur. Sur une jambe.Muscles. Quadriceps, fessiers'
+        )
     }).pipe(over(hostOf(apiOf({}), device)))
   })
 

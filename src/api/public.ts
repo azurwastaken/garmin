@@ -1728,7 +1728,7 @@ const strengthHistory = tool(
     name: 'strength_history',
     title: 'The strength sessions done',
     description:
-      "The strength sessions done over `weeks` (default 12): the watch's (strength_sets) and the web app's logbook (strength_log, which wins on the same day). Returns weeks (sessions per week) against target (what a week can hold of those asked), sets (this week's by muscle), total, progressions (per exercise, by session of those weeks: sets, reps, top load, estimated 1RM, volume, seconds held; one side's when done a side at a time), last (sets in words, rows a side each) and logged (the logbook's last 10). How loads progress: guide strength.",
+      "The strength sessions done over `weeks` (default 12): the watch's (strength_sets) and the web app's logbook (strength_log, which wins on the same day). Returns weeks (sessions per week) against target (what a week can hold of those asked), sets (this week's by muscle), total, progressions (per exercise, by session, the logbook's of those weeks: sets, reps, top load, estimated 1RM, volume, seconds held; one side's when done a side at a time), last (sets in words, rows a side each) and logged (the logbook's last 10). How loads progress: guide strength.",
     method: 'GET',
     path: '/strength/history',
     tags: ['strength'],

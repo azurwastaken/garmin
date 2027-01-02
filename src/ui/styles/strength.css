@@ -442,8 +442,8 @@ details.renfo-home-moves > summary {
   list-style: none;
   font-size: 13px;
 }
-/* The history's three parts, apart */
-:is(.renfo-logbook, .renfo-last) {
+/* The history's two parts, apart */
+.renfo-last {
   margin-top: 32px;
 }
 .renfo-weeks .chart {

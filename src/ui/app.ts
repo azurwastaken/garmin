@@ -7,6 +7,7 @@ import { DEFAULT_THEME } from '../features.ts'
 import type { SettingsJson, Theme } from '../features.ts'
 
 import { Icon } from './kit/icons.ts'
+import { GoTo, Leave } from './leave.ts'
 import { GetLight } from './light.ts'
 import { iconOf, pageColorOf, placeOf, placesOf, SETTINGS } from './nav.ts'
 import type { Page, Place, PlaceKey } from './nav.ts'
@@ -38,6 +39,8 @@ import { SetupPage } from './pages/setup-page.ts'
 import { SleepPage } from './pages/sleep-page.ts'
 import { StrengthExercisesPage } from './pages/strength-exercises-page.ts'
 import { StrengthFreePage } from './pages/strength-free-page.ts'
+import { StrengthHevyPage } from './pages/strength-hevy-page.ts'
+import { StrengthLogPage } from './pages/strength-log-page.ts'
 import { StrengthMovesPage } from './pages/strength-moves-page.ts'
 import { StrengthMusclesPage } from './pages/strength-muscles-page.ts'
 import { StrengthPage } from './pages/strength-page.ts'
@@ -276,6 +279,8 @@ const AppNoDeps = Html.component({
             StrengthFree: (route) => StrengthFreePage(h, { key, props: { route } }),
             StrengthWeekly: (route) => StrengthWeeklyPage(h, { key, props: { route } }),
             StrengthMuscles: () => StrengthMusclesPage(h, { key }),
+            StrengthLog: (route) => StrengthLogPage(h, { key, props: { route } }),
+            StrengthHevy: (route) => StrengthHevyPage(h, { key, props: { route } }),
             StrengthExercises: () => StrengthExercisesPage(h, { key }),
             StrengthMoves: (route) => StrengthMovesPage(h, { key, props: { route } }),
             Food: (route) => FoodPage(h, { key, props: { route } }),
@@ -351,4 +356,6 @@ const AppNoDeps = Html.component({
   },
 })
 
-export const App = AppNoDeps.pipe(Component.provide(Layer.mergeAll(GetLight.layer, PagesLayer)))
+export const App = AppNoDeps.pipe(
+  Component.provide(Layer.mergeAll(GetLight.layer, Leave.layer, GoTo.layer, PagesLayer))
+)

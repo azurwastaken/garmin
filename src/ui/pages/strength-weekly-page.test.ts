@@ -59,7 +59,7 @@ const title = (name: string) => HtmlLocator.role('heading', { name, level: 1 })
 const button = (name: string) => HtmlLocator.role('button', { name })
 const count = Locator.inside(Locator.className('dose-field'), Locator.tag('select'))
 const said = Locator.className('renfo-said')
-const row = Locator.inside(Locator.className('choices'), Locator.tag('a'))
+const row = HtmlLocator.role('link', { name: /^Programme/u })
 
 describe('the sessions of a week', () => {
   test.effect('are asked, and /renfo says so once', () => {

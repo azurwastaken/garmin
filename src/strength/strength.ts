@@ -100,6 +100,8 @@ import { sidedKeys, strengthWorkout } from './workout.ts'
 // the sessions done (strength_sets), the pains of the journal against what the week loads.
 
 const HISTORY_WEEKS = 12
+// The logbook's sessions /renfo draws: years of an import stay on the server
+const DRAWN_DAYS = 365
 
 export interface ProposedSession {
   readonly day: string
@@ -346,6 +348,13 @@ export interface HomeSessionView {
   readonly flags: ReadonlyArray<PainFlag>
 }
 
+// What an activity's page says of its strength session, and who noted it: the logbook of its day, which
+// wins over the watch's sets
+export interface ActivityLifts {
+  readonly from: 'hevy' | 'log' | 'watch'
+  readonly exercises: LoggedView['exercises']
+}
+
 // A session of the logbook as the Renfo page lists it
 export interface LoggedView {
   readonly time: string
@@ -391,6 +400,8 @@ export interface StrengthView {
   readonly home: ReadonlyArray<HomeSessionView>
   // The logbook's last sessions, newest first
   readonly logged: ReadonlyArray<LoggedView>
+  // How many of its sessions came from Hevy (logbook.ts takeBack)
+  readonly imported: number
   readonly machines: Machines
 }
 
@@ -503,6 +514,7 @@ const bestBefore = (today: string, done: ReadonlyArray<DoneExercise>) =>
 const adviceOf = (
   exercise: Prescribed,
   context: {
+    readonly today: string
     readonly done: ReadonlyArray<DoneExercise>
     readonly machine: Machine | null
     readonly body_kg: number | null
@@ -511,6 +523,7 @@ const adviceOf = (
   }
 ) =>
   adviseLoad({
+    today: context.today,
     reps: exercise.reps,
     seconds: exercise.seconds,
     load: exercise.load,
@@ -588,6 +601,7 @@ const homeExercise = (
   needs: needsOf(context.known, 'bodyweight'),
   per_side: exercise.per_side,
   advice: adviseLoad({
+    today: context.today,
     reps: exercise.reps,
     seconds: exercise.seconds,
     load: BODYWEIGHT,
@@ -634,6 +648,7 @@ const standIn = (
     needs: known.needs,
     per_side: known.one_side,
     advice: adviseLoad({
+      today: context.today,
       reps: asked.reps,
       seconds: asked.seconds,
       load,
@@ -894,6 +909,10 @@ export class Strength extends Context.Service<
     readonly setProgram: (program: StrengthProgram) => Effect.Effect<StrengthProgram, StrengthError>
     // The sessions asked a week, the rest of the programme as it is
     readonly setWeekly: (sessions: number) => Effect.Effect<StrengthProgram, StrengthError>
+    // Every movement once: the programme's, the home sessions', the library's
+    readonly catalogue: Effect.Effect<Catalogue, StrengthError>
+    // The logbook's sessions, newest first
+    readonly noted: Effect.Effect<ReadonlyArray<LoggedSession>, SqlError.SqlError>
     // What a free session can note: what was done before first, then as the catalogue has them
     readonly choices: Effect.Effect<ReadonlyArray<Choice>, StrengthError | SqlError.SqlError>
     // The week of `day` (any of its days), placed and prescribed
@@ -905,6 +924,10 @@ export class Strength extends Context.Service<
       weeks: number
     ) => Effect.Effect<StrengthHistory, StrengthError | SqlError.SqlError>
     readonly done: Effect.Effect<StrengthDone, StrengthError | SqlError.SqlError>
+    // The exercises of one activity
+    readonly liftsOf: (
+      activity: Pick<StrengthActivity, 'day' | 'id'>
+    ) => Effect.Effect<ActivityLifts, StrengthError | SqlError.SqlError>
     readonly view: (
       variant: Variant
     ) => Effect.Effect<StrengthView, StrengthError | SqlError.SqlError>
@@ -973,6 +996,8 @@ export class Strength extends Context.Service<
           Effect.flatMap(program, (read) => write({ ...read.program, sessions_per_week: sessions }))
         )
       )
+
+      const catalogue = Effect.map(program, (read) => catalogueOf(read.program))
 
       // The logbook's sessions, newest first
       const loggedSessions = Effect.map(
@@ -1078,14 +1103,14 @@ export class Strength extends Context.Service<
         readonly variant: Variant
         readonly pains: ReadonlyArray<RecentPain>
         readonly labelOf: (id: string) => string
+        readonly logged: ReadonlyArray<LoggedSession>
       }) {
         const week = mondayOf(input.day)
         const floor = yield* z4Floor.pipe(Effect.provideService(Database, database))
-        const logged = yield* loggedSessions
         const statuses = yield* statusStore.list
         const days = yield* Effect.forEach(
           Array.from({ length: 9 }, (_, index) => addDays(week, index - 1)),
-          (day) => weekDay(day, floor, logged, statuses)
+          (day) => weekDay(day, floor, input.logged, statuses)
         )
         const named = yield* namedSessions
         return proposeWeek({
@@ -1112,6 +1137,7 @@ export class Strength extends Context.Service<
           variant,
           pains: yield* recentPains(today, current.pain_rule.days),
           labelOf: labelFrom(catalog),
+          logged: yield* loggedSessions,
         })
       })
 
@@ -1146,15 +1172,17 @@ export class Strength extends Context.Service<
         return (key: string) => names.get(key) ?? key
       }
 
-      const allDone = Effect.fnUntraced(function* (current: StrengthProgram) {
+      const allDone = Effect.fnUntraced(function* (
+        current: StrengthProgram,
+        logged: ReadonlyArray<LoggedSession>
+      ) {
         const activities = yield* sql<StrengthActivity>`
           SELECT id, day, name, workout_name,
             coalesce(CASE WHEN moving_s > 0 THEN moving_s END, elapsed_s) / 60.0 AS minutes
           FROM activities WHERE sport = ${STRENGTH} ORDER BY day, id`
         const sets = yield* watchSets(current)
-        const logged = yield* loggedSessions
-        const catalogue = catalogueOf(current)
-        const exact = exactKeysOf(catalogue)
+        const known = catalogueOf(current)
+        const exact = exactKeysOf(known)
         const merged = mergeLogged({ activities, sets }, logged, exact)
         const { activities: sessions } = merged
         const allSets = [...merged.watchSets, ...merged.loggedSets]
@@ -1177,12 +1205,12 @@ export class Strength extends Context.Service<
           logged: Arr.map(logged.slice(0, 10), (session) => loggedView(session)),
           // By muscle, the week of this Monday
           setsOf: (week: string) => {
-            const byKey = workedByKey(current, catalogue)
+            const byKey = workedByKey(current, known)
             return weekSets({
               week,
               logged,
               watch: { activities: merged.activities, sets: merged.watchSets },
-              byId: (exercise) => catalogue.get(exercise)?.worked ?? null,
+              byId: (exercise) => known.get(exercise)?.worked ?? null,
               byKey: (key) => byKey.get(key) ?? null,
             })
           },
@@ -1191,28 +1219,68 @@ export class Strength extends Context.Service<
 
       const historyOf = Effect.fnUntraced(function* (
         current: StrengthProgram,
-        today: string,
-        weeks: number
+        logged: ReadonlyArray<LoggedSession>,
+        // since: the logbook's points from this day on; the watch's (a positive id) all
+        asked: { readonly today: string; readonly weeks: number; readonly since: string }
       ) {
-        const { done, last, logged, setsOf } = yield* allDone(current)
+        const { done, last, logged: latest, setsOf } = yield* allDone(current, logged)
         return {
           target: done.target,
-          weeks: weeklyCounts(done.days, today, weeks),
-          sets: setsOf(mondayOf(today)),
+          weeks: weeklyCounts(done.days, asked.today, asked.weeks),
+          sets: setsOf(mondayOf(asked.today)),
           total: done.days.length,
-          progressions: done.progressions,
+          progressions: pipe(
+            done.progressions,
+            Arr.map((each) => ({
+              ...each,
+              points: Arr.filter(
+                each.points,
+                ({ activity_id, day }) => activity_id > 0 || day >= asked.since
+              ),
+            })),
+            Arr.filter(({ points }) => points.length > 0)
+          ),
           last,
-          logged,
+          logged: latest,
         } satisfies StrengthHistory
       })
 
       const done = Effect.gen(function* () {
         const { program: current } = yield* program
-        return (yield* allDone(current)).done
+        return (yield* allDone(current, yield* loggedSessions)).done
       })
 
       const history = Effect.fn('Strength.history')(function* (weeks: number) {
-        return yield* historyOf((yield* program).program, yield* parisToday, weeks)
+        const { program: current } = yield* program
+        const today = yield* parisToday
+        const since = addDays(mondayOf(today), -7 * (weeks - 1))
+        return yield* historyOf(current, yield* loggedSessions, { today, weeks, since })
+      })
+
+      const liftsOf = Effect.fn('Strength.liftsOf')(function* (
+        activity: Pick<StrengthActivity, 'day' | 'id'>
+      ) {
+        const noted = Arr.filter(yield* loggedSessions, ({ day }) => day === activity.day)
+        if (noted.length > 0) {
+          return {
+            from: Arr.some(noted, ({ source }) => source === 'hevy') ? 'hevy' : 'log',
+            exercises: Arr.flatMap(noted, (session) => loggedView(session).exercises),
+          } satisfies ActivityLifts
+        }
+        const { program: current } = yield* program
+        const sets = Arr.filter(
+          yield* watchSets(current),
+          ({ activity_id }) => activity_id === activity.id
+        )
+        const done = lastSession(
+          sets,
+          [{ ...activity, name: null, workout_name: null, minutes: null }],
+          namer(current, [], exactKeysOf(catalogueOf(current)))
+        )
+        return {
+          from: 'watch',
+          exercises: Arr.map(done?.exercises ?? [], ({ name, summary }) => ({ name, summary })),
+        } satisfies ActivityLifts
       })
 
       const calendarFrom = (today: string) =>
@@ -1228,12 +1296,14 @@ export class Strength extends Context.Service<
         )
 
       // What the next loads are read from: the logbook, the watch's sets, the machines, the weight
-      const runContext = Effect.fnUntraced(function* (current: StrengthProgram) {
+      const runContext = Effect.fnUntraced(function* (
+        current: StrengthProgram,
+        logged: ReadonlyArray<LoggedSession>
+      ) {
         const today = yield* parisToday
-        const logged = yield* loggedSessions
         const watch = yield* watchSets(current)
-        const catalogue = catalogueOf(current)
-        const exact = exactKeysOf(catalogue)
+        const known = catalogueOf(current)
+        const exact = exactKeysOf(known)
         const keys = new Set([
           ...Arr.flatMap(logged, ({ sets }) =>
             Arr.map(sets, ({ exercise }) => loggedKey(exercise, exact))
@@ -1242,13 +1312,12 @@ export class Strength extends Context.Service<
         ])
         return {
           today,
-          logged,
-          catalogue,
+          catalogue: known,
           machines: yield* logbook.machines,
           body_kg: yield* bodyKg,
           doneFor: (id: string) => doneOf(id, logged, watch, exact),
           everDone: new Set(
-            Arr.filter(Arr.fromIterable(movementsOf(catalogue)), ({ id }) =>
+            Arr.filter(Arr.fromIterable(movementsOf(known)), ({ id }) =>
               keys.has(loggedKey(id, exact))
             )
           ),
@@ -1257,9 +1326,10 @@ export class Strength extends Context.Service<
 
       const choices = Effect.gen(function* () {
         const { program: current } = yield* program
-        const { today, catalogue, doneFor, everDone } = yield* runContext(current)
+        const context = yield* runContext(current, yield* loggedSessions)
+        const { today, doneFor, everDone } = context
         return pipe(
-          Arr.fromIterable(movementsOf(catalogue)),
+          Arr.fromIterable(movementsOf(context.catalogue)),
           Arr.sortWith((known) => !everDone.has(known), Order.Boolean),
           Arr.map((known): Choice => ({
             ...Struct.pick(known, ['id', 'name', 'needs', 'equipment', 'one_side', 'held']),
@@ -1281,8 +1351,9 @@ export class Strength extends Context.Service<
           notes,
           catalog
         )
+        const logged = yield* loggedSessions
         const propose = (day: string) =>
-          proposal({ program: current, today, day, variant, pains, labelOf })
+          proposal({ program: current, today, day, variant, pains, labelOf, logged })
         const weeks = [yield* propose(today), yield* propose(addDays(mondayOf(today), 7))] as const
         const calendar = yield* calendarFrom(today)
         const slot = pipe(
@@ -1324,7 +1395,7 @@ export class Strength extends Context.Service<
             ),
           ])
         )
-        const context = yield* runContext(current)
+        const context = yield* runContext(current, logged)
         const loads = Rec.fromEntries(
           Arr.map(
             [
@@ -1339,6 +1410,7 @@ export class Strength extends Context.Service<
             (exercise) => {
               const id = runId(exercise)
               const advice = adviceOf(exercise, {
+                today,
                 done: context.doneFor(id),
                 machine: context.machines[id] ?? null,
                 body_kg: context.body_kg,
@@ -1372,7 +1444,11 @@ export class Strength extends Context.Service<
           weeks,
           calendar,
           next: nextOf(calendar, slot),
-          history: yield* historyOf(current, today, HISTORY_WEEKS),
+          history: yield* historyOf(current, logged, {
+            today,
+            weeks: HISTORY_WEEKS,
+            since: addDays(today, -DRAWN_DAYS),
+          }),
           pains: Arr.map(worst, (pain) => ({ ...pain, label: labelOf(pain.structure) })),
           pins: pinned.pins,
           flags,
@@ -1381,7 +1457,8 @@ export class Strength extends Context.Service<
           loads,
           places,
           home: homeViews(pains, current.pain_rule.threshold),
-          logged: Arr.map(context.logged.slice(0, 10), (session) => loggedView(session)),
+          logged: Arr.map(logged.slice(0, 10), (session) => loggedView(session)),
+          imported: Arr.countBy(logged, ({ source }) => source === 'hevy'),
           machines: context.machines,
         } satisfies StrengthView
       })
@@ -1429,6 +1506,7 @@ export class Strength extends Context.Service<
               variant: 'gym',
               pains,
               labelOf: labelFrom(null),
+              logged: yield* loggedSessions,
             })).sessions,
             (session) => session.day === day
           )
@@ -1454,7 +1532,7 @@ export class Strength extends Context.Service<
         regress: ReadonlyArray<string> | null
       ) {
         const current = (yield* program).program
-        const context = yield* runContext(current)
+        const context = yield* runContext(current, yield* loggedSessions)
         const { today } = context
         const pains = yield* recentPains(today, current.pain_rule.days)
         const threshold = current.pain_rule.threshold
@@ -1574,10 +1652,13 @@ export class Strength extends Context.Service<
         program,
         setProgram,
         setWeekly,
+        catalogue,
+        noted: loggedSessions,
         choices,
         week,
         history,
         done,
+        liftsOf,
         view,
         today,
         run,

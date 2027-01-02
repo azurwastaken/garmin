@@ -13,17 +13,9 @@ import type { AreaProgress } from '../../races/areas.ts'
 import { MapReport, ShowRaceMap } from '../map/race-map.ts'
 import type { MapScene } from '../map/race-map.ts'
 import { AppRoute } from '../routes.ts'
-import { NO_SETS } from '../strength/testing.ts'
 import { apiOf } from '../testing.ts'
 
-import {
-  ActivityPage,
-  effortsOf,
-  exercisesOf,
-  sessionLead,
-  strengthLead,
-  zonesSaid,
-} from './activity-page.ts'
+import { ActivityPage, effortsOf, sessionLead, strengthLead, zonesSaid } from './activity-page.ts'
 
 // An activity's page on a test host: its states, the flat route without the races, the 3D map
 // and its area's download with them, and the cursor the charts and the map share. The map itself
@@ -823,105 +815,37 @@ describe('the sentences of a session', () => {
     })
   )
 
-  test.effect('reads a strength session’s exercises from the watch, else from the logbook', () =>
-    Effect.sync(() => {
-      const logged = [
-        {
-          time: '2026-03-14T18:00:00.000Z',
-          day: '2026-03-14',
-          title: 'Séance A',
-          minutes: 41,
-          source: 'program' as const,
-          exercises: [{ name: 'Fente bulgare', summary: '3 × 10 à 12 kg par côté' }],
-          volume_kg: 720,
-        },
-      ]
-      const history = {
-        target: 2,
-        weeks: [],
-        sets: NO_SETS,
-        total: 2,
-        progressions: [
-          {
-            key: 'PLANK/SIDE_PLANK',
-            name: 'Gainage latéral',
-            points: [
-              {
-                day: '2026-03-10',
-                activity_id: 30,
-                sets: 2,
-                reps: 0,
-                top_kg: null,
-                e1rm_kg: null,
-                volume_kg: 0,
-                seconds: 60,
-              },
-            ],
+  test.effect('a strength session’s exercises, each with its sets, and who noted them', () => {
+    const asked: Array<unknown> = []
+    const lifted = { ...ride, sport: 'strength_training', distance_km: null, moving_s: 3300 }
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(ActivityPage, { route })
+      yield* play.expect(Locator.className('lead')).toHaveText('2 exercices en 55 min.')
+      yield* play
+        .expect(Locator.className('session-exercises'))
+        .toHaveText(
+          'ExercicesFente bulgare3 × 10 à 12 kg par côtéGainage latéral45 sNotés dans Hevy.'
+        )
+      // One read for the card and for the sentence
+      assert.deepStrictEqual(asked, [{ id: 31, day: '2026-03-14' }])
+    }).pipe(
+      over(
+        apiOf({
+          Settings: () =>
+            Effect.succeed({ theme: 'classic' as const, features: ['strength' as const] }),
+          Activity: () => Effect.succeed(lifted),
+          StrengthLifts: (payload) => {
+            asked.push(payload)
+            return Effect.succeed({
+              from: 'hevy' as const,
+              exercises: [
+                { name: 'Fente bulgare', summary: '3 × 10 à 12 kg par côté' },
+                { name: 'Gainage latéral', summary: '45 s' },
+              ],
+            })
           },
-          {
-            key: 'SQUAT/GOBLET_SQUAT',
-            name: 'Squat gobelet',
-            points: [
-              {
-                day: '2026-03-10',
-                activity_id: 30,
-                sets: 3,
-                reps: 30,
-                top_kg: 16,
-                e1rm_kg: 20,
-                volume_kg: 480,
-                seconds: 0,
-              },
-            ],
-          },
-        ],
-        last: {
-          activity: { id: 31, day: '2026-03-14', name: 'Renfo', workout_name: null, minutes: 40 },
-          exercises: [
-            {
-              key: null,
-              name: 'Fente bulgare',
-              summary: '2 × 10 à 12 kg par côté',
-              sets: Arr.map(['left', 'right', 'left', 'right'] as const, (side) => ({
-                side,
-                reps: 10,
-                weight_kg: 12,
-                duration_s: 40,
-              })),
-            },
-            {
-              key: null,
-              name: 'Gainage',
-              summary: '30 s',
-              sets: [{ side: null, reps: null, weight_kg: null, duration_s: 30 }],
-            },
-          ],
-        },
-        logged,
-      }
-      assert.deepStrictEqual(exercisesOf({ history, logged }, 31, '2026-03-14'), {
-        from: 'watch',
-        exercises: [
-          { name: 'Fente bulgare', summary: '2 × 10 à 12 kg par côté' },
-          { name: 'Gainage', summary: '30 s' },
-        ],
-      })
-      assert.deepStrictEqual(exercisesOf({ history, logged }, 30, '2026-03-10'), {
-        from: 'watch',
-        exercises: [
-          { name: 'Gainage latéral', summary: '2 séries, 60 s' },
-          { name: 'Squat gobelet', summary: '3 séries, 30 répétitions, jusqu’à 16 kg' },
-        ],
-      })
-      const notOnTheWatch = { ...history, last: null, progressions: [] }
-      assert.deepStrictEqual(exercisesOf({ history: notOnTheWatch, logged }, 31, '2026-03-14'), {
-        from: 'log',
-        exercises: [{ name: 'Fente bulgare', summary: '3 × 10 à 12 kg par côté' }],
-      })
-      assert.deepStrictEqual(
-        exercisesOf({ history: notOnTheWatch, logged }, 29, '2026-03-12').exercises,
-        []
+        }).pipe(Layer.provideMerge(TestHost.layer()))
       )
-    })
-  )
+    )
+  })
 })

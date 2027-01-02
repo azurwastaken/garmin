@@ -215,6 +215,28 @@ describe('ProgressionPage', () => {
       }).pipe(over(page()))
   )
 
+  test.effect.each([
+    { lifts: 12, folded: 0 },
+    { lifts: 13, folded: 3 },
+  ])('folds $folded of $lifts lifts under the ten heaviest', (told) => {
+    const lifts = Arr.makeBy(told.lifts, (index) => ({
+      key: `LIFT/${index}`,
+      name: `Mouvement ${index + 1}`,
+      top_kg: 100 - index,
+      e1rm_kg: null,
+    }))
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(ProgressionPage, { route: AppRoute.Progression() })
+      yield* play.click(button('Records'))
+      const rows = Locator.attr('scope', 'row')
+      yield* play.expect(rows).toHaveCount(told.lifts)
+      yield* play.expect(Locator.inside(Locator.tag('details'), rows)).toHaveCount(told.folded)
+      yield* play
+        .expect(Locator.text(`Les ${told.folded} autres mouvements`))
+        .toHaveCount(told.folded > 0 ? 1 : 0)
+    }).pipe(over(page({ records: { goals: [], lifts } })))
+  })
+
   test.effect('counts one week in a row as one', () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(ProgressionPage, { route: AppRoute.Progression() })

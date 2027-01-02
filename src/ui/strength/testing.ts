@@ -284,6 +284,7 @@ export const viewOf = (variant: Variant, change: Partial<StrengthView> = {}): St
     ),
     home: homeViews(pains, PROGRAM.pain_rule.threshold),
     logged: [],
+    imported: 0,
     machines: {},
     ...change,
   }

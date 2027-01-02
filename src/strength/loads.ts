@@ -1,14 +1,16 @@
 // What to put on the bar, the dumbbells or the machine, without I/O: the equipment an exercise uses
 // (the programme's, else its load cue's words, else its Garmin key's), the steps its load moves by,
-// and the next load from the sessions logged. No imports: the session player runs it too.
+// and the next load from the sessions logged. The session player runs it too.
 //
 // The rule is double progression, the usual way to load a strength block (e.g. Helms, Morgan &
 // Valdez, The Muscle and Strength Pyramid: Training, 2019): keep the load until every set reaches
 // the prescribed reps, then add one step; a set two reps short or more takes one step off. When the
 // prescription's reps change (a new phase), the load is carried by Epley's estimated 1RM, the reps
-// in reserve of the cue (RPE 8: 2) counted as reps. A first time starts from the cue's own kg, else
-// from a share of the body weight, else from a test set.
+// in reserve of the cue (RPE 8: 2) counted as reps. A first time, or one after STALE_DAYS, starts from
+// the cue's own kg, else from a share of the body weight, else from a test set.
 import { Array as Arr, Number as Num, Option, Order, String as Str, pipe } from 'effect'
+
+import { daysBetween } from '../days.ts'
 
 export const EQUIPMENT = [
   'barbell',
@@ -72,6 +74,7 @@ const KEY_WORDS: ReadonlyArray<readonly [RegExp, Equipment]> = [
   [/KETTLEBELL/u, 'kettlebell'],
   [/CABLE/u, 'cable'],
   [/WEIGHTED_SEATED|MACHINE|LEG_PRESS|SMITH/u, 'machine'],
+  [/(?:^|[^A-Z])BAND(?:ED)?(?:$|[^A-Z])/u, 'band'],
 ]
 
 // The equipment named first in a text, null when none is
@@ -171,7 +174,8 @@ export interface LoadAdvice {
   readonly basis: LoadBasis
   // Why, in French
   readonly why: string
-  readonly last: { readonly day: string; readonly summary: string } | null
+  // The last time; old: too long ago for the advice to start from it
+  readonly last: { readonly day: string; readonly summary: string; readonly old: boolean } | null
 }
 
 // "22,5 kg", "8 kg"
@@ -230,6 +234,7 @@ const median = (values: ReadonlyArray<number>) => {
 export const STALE_DAYS = 90
 
 export interface LoadInput {
+  readonly today: string
   // The prescription: reps or seconds, its load cue
   readonly reps: number | null
   readonly seconds: number | null
@@ -247,8 +252,11 @@ export interface LoadInput {
 }
 
 // Without a load to read: more reps or seconds once every set reached them and felt easy
-const bodyweightAdvice = (input: LoadInput, base: Omit<LoadAdvice, 'basis' | 'why'>) => {
-  const [last] = input.history
+const bodyweightAdvice = (
+  input: Omit<LoadInput, 'history' | 'today'>,
+  last: DoneExercise | undefined,
+  base: Omit<LoadAdvice, 'basis' | 'why'>
+) => {
   if (last === undefined || last.sets.length === 0) {
     return { ...base, basis: 'bodyweight' as const, why: input.load }
   }
@@ -285,8 +293,10 @@ const bodyweightAdvice = (input: LoadInput, base: Omit<LoadAdvice, 'basis' | 'wh
 // The next load: see the module's comment
 export const adviseLoad = (input: LoadInput): LoadAdvice => {
   const step = input.step_kg
+  const [last] = input.history
+  const recent = Arr.filter(input.history, ({ day }) => daysBetween(day, input.today) <= STALE_DAYS)
   // The sets with a load of the last session that has any
-  const lastLoaded = Arr.findFirst(input.history, (session) => {
+  const lastLoaded = Arr.findFirst(recent, (session) => {
     const sets = Arr.filter(session.sets, (set) => (set.weight_kg ?? 0) > 0)
     return Arr.isArrayNonEmpty(sets) ? Option.some(sets) : Option.none()
   })
@@ -298,15 +308,12 @@ export const adviseLoad = (input: LoadInput): LoadAdvice => {
     reps: input.reps,
     seconds: input.seconds,
     last:
-      input.history[0] === undefined
+      last === undefined
         ? null
-        : {
-            day: input.history[0].day,
-            summary: setsSummary(input.history[0].sets),
-          },
+        : { day: last.day, summary: setsSummary(last.sets), old: recent.length === 0 },
   }
   if (step === null) {
-    return bodyweightAdvice(input, base)
+    return bodyweightAdvice(input, recent[0], base)
   }
   const reserve = reserveOf(input.load)
   const target = input.reps
@@ -327,7 +334,7 @@ export const adviseLoad = (input: LoadInput): LoadAdvice => {
         ...base,
         kg,
         basis: 'start',
-        why: `Première fois, environ ${Math.round(input.start_bw * 100)} % de ton poids (${kgLabel(input.body_kg)}), pour garder ${reserve} répétitions en réserve. Ajuste dès la première série.`,
+        why: `Environ ${Math.round(input.start_bw * 100)} % de ton poids de ${kgLabel(input.body_kg)}, pour garder ${reserve} répétitions en réserve. Ajuste dès la première série.`,
       }
     }
     return {
@@ -335,8 +342,8 @@ export const adviseLoad = (input: LoadInput): LoadAdvice => {
       basis: 'test',
       why:
         target === null
-          ? 'Première fois, prends une charge que tu tiens sans trembler jusqu’au bout.'
-          : `Première fois, prends une charge que tu soulèverais ${target + reserve} fois, pour en faire ${target}. La suite se calcule ensuite.`,
+          ? 'Prends une charge que tu tiens sans trembler jusqu’au bout.'
+          : `Pour ces ${target} répétitions, choisis une charge que tu pourrais soulever ${target + reserve} fois.`,
     }
   }
 

@@ -13,7 +13,7 @@ import type { Feature } from '../../features.ts'
 import { DEFAULT_PROGRAM as PROGRAM } from '../../strength/program.ts'
 import type { Variant } from '../../strength/program.ts'
 import { homeViews } from '../../strength/strength.ts'
-import type { LoggedView, StrengthHistory, StrengthView } from '../../strength/strength.ts'
+import type { StrengthHistory, StrengthView } from '../../strength/strength.ts'
 import { AttachBodyScene, BodySceneMessage } from '../body/body-scene.ts'
 import { GetCatalog } from '../catalog.ts'
 import { AppRoute } from '../routes.ts'
@@ -122,27 +122,6 @@ const HISTORY: StrengthHistory = {
   logged: [],
 }
 
-const LOGGED: ReadonlyArray<LoggedView> = [
-  {
-    time: '2026-12-08T18:00:00.000Z',
-    day: '2026-12-08',
-    title: 'Séance A · Lourd et lent',
-    minutes: 41,
-    source: 'program',
-    exercises: [{ name: 'Fente bulgare', summary: '3 × 10 à 12 kg par côté' }],
-    volume_kg: 720,
-  },
-  {
-    time: '2026-12-05T09:30:00.000Z',
-    day: '2026-12-05',
-    title: 'Jambes à la chaise',
-    minutes: 25,
-    source: 'home',
-    exercises: [{ name: 'Squat sur chaise', summary: '3 × 15' }],
-    volume_kg: 0,
-  },
-]
-
 // A free session of one exercise, as this browser keeps it
 const PLANK: Block = {
   at: '2026-12-10T17:00:00.000Z' as Instant,
@@ -158,27 +137,18 @@ const PLANK: Block = {
 const DRAFT = withBlock(null, PLANK)
 
 interface Setup {
-  // What the server answers for a variant; the logbook's sessions are the test's own
+  // What the server answers for a variant
   readonly strength?: (variant: Variant) => Effect.Effect<StrengthView, Refused>
-  readonly logged?: ReadonlyArray<LoggedView>
   readonly features?: ReadonlyArray<Feature>
   readonly catalog?: Effect.Effect<Catalog | null>
-  // The user's answer to the browser's question
-  readonly confirm?: boolean
   // What this browser keeps of a free session
   readonly kept?: string | null
-  readonly remove?: Effect.Effect<void, Refused>
   readonly variant?: Variant
 }
 
 // The page over a fake server and a fake browser, and what they were asked
 const pageOf = (setup: Setup = {}) => {
-  let logged = setup.logged ?? []
-  const asked = {
-    variants: [] as Array<Variant>,
-    questions: [] as Array<string>,
-    removed: [] as Array<string>,
-  }
+  const asked = { variants: [] as Array<Variant> }
   const Page = StrengthPage.pipe(
     Component.provide(GetCatalog.toLayer(() => setup.catalog ?? Effect.succeed(CATALOG)))
   )
@@ -187,27 +157,12 @@ const pageOf = (setup: Setup = {}) => {
       Settings: () => Effect.succeed({ theme: 'classic', features: setup.features ?? [] }),
       Strength: ({ variant }) => {
         asked.variants.push(variant)
-        return setup.strength?.(variant) ?? Effect.sync(() => viewOf(variant, { logged }))
-      },
-      StrengthDelete: ({ time }) => {
-        asked.removed.push(time)
-        return (setup.remove ?? Effect.void).pipe(
-          Effect.tap(() =>
-            Effect.sync(() => {
-              logged = Arr.filter(logged, (session) => session.time !== time)
-            })
-          )
-        )
+        return setup.strength?.(variant) ?? Effect.sync(() => viewOf(variant))
       },
     }),
     Layer.succeed(Device, {
       ...Device.defaultValue(),
       read: () => Effect.succeed(setup.kept ?? null),
-      confirm: (question) =>
-        Effect.sync(() => {
-          asked.questions.push(question)
-          return setup.confirm ?? true
-        }),
     })
   ).pipe(Layer.provideMerge(TestHost.layer()))
   const route = AppRoute.Strength({ search: { variant: setup.variant ?? 'gym' } })
@@ -233,10 +188,6 @@ const section = (title: string) => holding(Locator.tag('section'), Locator.text(
 const fold = (title: string) => holding(Locator.tag('details'), Locator.text(title))
 const link = (name: string | RegExp) => HtmlLocator.role('link', { name })
 const next = Locator.className('renfo-next')
-
-const removeButton = (day: string) =>
-  // Folded in the history: there, closed
-  HtmlLocator.role('button', { name: `Supprimer la séance du ${day}`, hidden: true })
 
 describe('StrengthPage', () => {
   test.effect('shows a loading shape until the server answers', () =>
@@ -616,80 +567,9 @@ describe('StrengthPage', () => {
     })
   )
 
-  test.effect('removes a logbook session once the user confirms, and reads the page again', () =>
-    Effect.gen(function* () {
-      const { asked, play: mounting } = pageOf({ logged: LOGGED })
-      const play = yield* mounting
-      const logbook = Locator.className('renfo-logbook')
-      yield* play.expect(Locator.inside(logbook, Locator.className('line-main'))).toHaveCount(2)
-      yield* play
-        .expect(Locator.inside(logbook, Locator.text('41 min · 720 kg soulevés')))
-        .toExist()
-      yield* play.click(removeButton('mar. 8 déc.'))
-      assert.deepStrictEqual(asked.questions, ['Supprimer cette séance du carnet ?'])
-      assert.deepStrictEqual(asked.removed, ['2026-12-08T18:00:00.000Z'])
-      // The strength queries read again: the session is gone
-      yield* play.expect(removeButton('mar. 8 déc.')).toBeAbsent()
-      assert.deepStrictEqual(asked.variants, ['gym', 'gym'])
-      yield* play.expect(removeButton('sam. 5 déc.')).toBeDisabled(false)
-      yield* play.expect(HtmlLocator.role('alert')).toBeAbsent()
-    })
-  )
-
-  test.effect('says no length of a free session noted in one go', () => {
-    const [first] = LOGGED
-    assert.isDefined(first)
-    const logged = [{ ...first, title: 'Séance libre', source: 'free' as const, minutes: null }]
-    return Effect.gen(function* () {
-      const play = yield* pageOf({ logged }).play
-      yield* play
-        .expect(Locator.inside(Locator.className('renfo-logbook'), Locator.tag('small')))
-        .toHaveText('720 kg soulevés')
-    })
-  })
-
-  test.effect('keeps the session when the user says no', () =>
-    Effect.gen(function* () {
-      const { asked, play: mounting } = pageOf({ logged: LOGGED, confirm: false })
-      const play = yield* mounting
-      yield* play.click(removeButton('mar. 8 déc.'))
-      assert.deepStrictEqual(asked.questions, ['Supprimer cette séance du carnet ?'])
-      assert.deepStrictEqual(asked.removed, [])
-      yield* play.expect(removeButton('mar. 8 déc.')).toBeDisabled(false)
-    })
-  )
-
-  test.effect('holds the button while the session is being removed', () =>
-    Effect.gen(function* () {
-      const play = yield* pageOf({ logged: LOGGED, remove: Effect.never }).play
-      yield* play.click(removeButton('mar. 8 déc.'))
-      yield* play.expect(removeButton('mar. 8 déc.')).toBeDisabled()
-      yield* play.expect(removeButton('sam. 5 déc.')).toBeDisabled(false)
-    })
-  )
-
-  test.effect('says so when the session could not be removed', () =>
-    Effect.gen(function* () {
-      const { asked, play: mounting } = pageOf({
-        logged: LOGGED,
-        remove: Effect.fail(new Refused({ status: 500, message: 'The server could not answer.' })),
-      })
-      const play = yield* mounting
-      yield* play.click(removeButton('mar. 8 déc.'))
-      assert.deepStrictEqual(asked.removed, ['2026-12-08T18:00:00.000Z'])
-      yield* play
-        .expect(
-          // In the history the user opened to tap: closed in the test
-          HtmlLocator.role('alert', { hidden: true })
-        )
-        .toHaveText('La séance n’a pas été supprimée, réessaie.')
-      yield* play.expect(removeButton('mar. 8 déc.')).toBeDisabled(false)
-    })
-  )
-
   test.effect('hydrates what the server rendered', () =>
     Effect.gen(function* () {
-      const { Page, layer, route } = pageOf({ logged: LOGGED, catalog: Effect.never })
+      const { Page, layer, route } = pageOf({ catalog: Effect.never })
       const result = yield* ssr(Page, { route }).pipe(over(layer))
       assert.include(result.html, 'Bloc marathon de Paris')
       assert.include(result.html, 'Séance A · Lourd et lent')

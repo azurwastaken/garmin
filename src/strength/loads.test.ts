@@ -5,6 +5,7 @@ import { adviseLoad, cueKg, equipmentOf, nextSetKg, reserveOf, setsSummary } fro
 import type { DoneExercise, DoneSet, Effort, LoadInput } from './loads.ts'
 
 const input = (patch: Partial<LoadInput>): LoadInput => ({
+  today: '2026-12-10',
   reps: 10,
   seconds: null,
   load: 'RPE 7 : 3 répétitions en réserve',
@@ -72,9 +73,29 @@ describe('the next load', () => {
     expect(
       adviseLoad(input({ equipment: 'barbell', step_kg: 2.5, start_bw: 0.5, body_kg: 77.4 }))
     ).toMatchObject({ kg: 37.5, basis: 'start' })
-    const test = adviseLoad(input({}))
-    expect(test).toMatchObject({ kg: null, basis: 'test' })
-    expect(test.why).toContain('13 fois')
+    expect(adviseLoad(input({}))).toMatchObject({
+      kg: null,
+      basis: 'test',
+      why: 'Pour ces 10 répétitions, choisis une charge que tu pourrais soulever 13 fois.',
+    })
+  })
+
+  test('follows a last time of ninety days, not an older one', () => {
+    const on = (day: string, patch: Partial<LoadInput> = {}) =>
+      adviseLoad(input({ ...patch, history: [session(day, [[10, 40]])] }))
+    expect(on('2026-09-11')).toMatchObject({ kg: 45, basis: 'up', last: { old: false } })
+    const old = on('2026-09-10')
+    expect(old).toMatchObject({ kg: null, basis: 'test' })
+    expect(old.last).toStrictEqual({ day: '2026-09-10', summary: '10 à 40 kg', old: true })
+    expect(on('2026-09-10', { start_bw: 0.5, body_kg: 70 })).toMatchObject({
+      kg: 35,
+      why: 'Environ 50 % de ton poids de 70 kg, pour garder 3 répétitions en réserve. Ajuste dès la première série.',
+    })
+    // Nor does it ask for more without a load
+    const easy = [session('2026-09-10', [[12, null, 'easy']])]
+    expect(
+      adviseLoad(input({ equipment: 'bodyweight', step_kg: null, load: 'Au sol.', history: easy }))
+    ).toMatchObject({ reps: 10, why: 'Au sol.', last: { old: true } })
   })
 
   test('steps up once every set reached the reps without a hard one', () => {
@@ -87,7 +108,11 @@ describe('the next load', () => {
     ]
     const advice = adviseLoad(input({ history: done }))
     expect(advice).toMatchObject({ kg: 45, basis: 'up' })
-    expect(advice.last).toStrictEqual({ day: '2026-12-03', summary: '3 × 10 à 40 kg' })
+    expect(advice.last).toStrictEqual({
+      day: '2026-12-03',
+      summary: '3 × 10 à 40 kg',
+      old: false,
+    })
     // The pain rule holds it
     expect(adviseLoad(input({ history: done, painful: true }))).toMatchObject({
       kg: 40,
@@ -99,7 +124,7 @@ describe('the next load', () => {
     const held = adviseLoad(
       input({
         history: [
-          session('d', [
+          session('2026-12-03', [
             [10, 40],
             [9, 40],
             [10, 40],
@@ -111,7 +136,7 @@ describe('the next load', () => {
     const hard = adviseLoad(
       input({
         history: [
-          session('d', [
+          session('2026-12-03', [
             [10, 40],
             [10, 40, 'hard'],
           ]),
@@ -122,7 +147,7 @@ describe('the next load', () => {
     const down = adviseLoad(
       input({
         history: [
-          session('d', [
+          session('2026-12-03', [
             [10, 40],
             [8, 40],
             [7, 40],
@@ -136,7 +161,7 @@ describe('the next load', () => {
       adviseLoad(
         input({
           history: [
-            session('d', [
+            session('2026-12-03', [
               [4, 5],
               [3, 5],
             ]),
@@ -153,7 +178,7 @@ describe('the next load', () => {
         reps: 6,
         load: 'RPE 8',
         history: [
-          session('d', [
+          session('2026-12-03', [
             [10, 40],
             [10, 40],
           ]),
@@ -165,7 +190,7 @@ describe('the next load', () => {
 
   test('follows the heaviest sets, and the user’s own step for the machine', () => {
     const done = [
-      session('d', [
+      session('2026-12-03', [
         [12, 30],
         [10, 35],
         [10, 35],
@@ -184,7 +209,7 @@ describe('the next load', () => {
         step_kg: null,
         reps: 12,
         history: [
-          session('d', [
+          session('2026-12-03', [
             [12, null, 'easy'],
             [12, null, 'easy'],
           ]),
@@ -200,7 +225,7 @@ describe('the next load', () => {
         seconds: 40,
         history: [
           {
-            day: 'd',
+            day: '2026-12-03',
             sets: [
               { reps: null, weight_kg: null, seconds: 40, effort: 'easy', side: null },
               { reps: null, weight_kg: null, seconds: 40, effort: 'easy', side: null },

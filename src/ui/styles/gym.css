@@ -1,5 +1,5 @@
-/* --- The gym beside its programme: another exercise in the place of one (strength/session-player.ts)
-   and the free session (pages/strength-free-page.ts) --- */
+/* --- The gym beside its programme: another exercise in the place of one (strength/session-player.ts),
+   the free session (pages/strength-free-page.ts), the logbook and its import --- */
 
 /* A card whose parts stand a step apart */
 .gym-card {
@@ -167,10 +167,100 @@
   color: var(--place-ink);
 }
 
-/* --- The player: under what a set asks, the way to another exercise, then the list in its place. What
-   takes the focus there stands clear of the bar over it --- */
-.player-figures > .status {
+/* --- The logbook and the import of Hevy's sessions (pages/strength-log-page.ts,
+   pages/strength-hevy-page.ts) --- */
+/* A file to choose: its name where a field has its words */
+.gym-file {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--round-2);
+  background: var(--wash);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.gym-file:focus-within {
+  outline: 2px solid var(--place-ink);
+  outline-offset: 2px;
+}
+.gym-file:has([aria-invalid='true']) {
+  border-color: var(--critical);
+}
+.gym-file > .icon {
+  flex: none;
+}
+/* A title and what it means, close */
+.gym-tight {
+  display: grid;
+  gap: 4px;
+}
+.gym-tight > * {
+  margin: 0;
+}
+/* What came of it, on the paper */
+.gym-card > .gym-big {
+  color: var(--ink);
+  font: var(--voice-weight) clamp(28px, 3vw, 36px) / 1.08 var(--voice);
+  letter-spacing: var(--voice-spacing);
+  text-wrap: balance;
+}
+.gym-rows {
+  display: grid;
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* A session: its bin at its end, what was done under its name */
+.gym-session {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+}
+.gym-done {
+  grid-column: 1 / -1;
+  padding-left: 52px;
+}
+/* What follows the sessions, past a hairline */
+.gym-rule {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.gym-card > .gym-rule > .game-link {
+  color: var(--ink-2);
+}
+.gym-actions > .game-link.gym-danger {
+  color: var(--critical);
+}
+/* Why a session stayed, or is there no more: it takes the focus */
+.gym-refused {
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.gym-refused > * {
+  margin: 0;
+}
+.gym-card > .gym-refused:focus-visible {
+  border-radius: var(--round-2);
+  outline: 2px solid var(--place-ink);
+  outline-offset: 4px;
+}
+
+/* --- The player: under what a set asks, a load too old to go by, the way to another exercise, then the
+   list in its place. What takes the focus there stands clear of the bar over it --- */
+.player-figures > :is(.status, .player-old) {
   margin-top: 12px;
+}
+.player-old > .kicker {
+  margin-bottom: 4px;
 }
 .player-figures > .game-link {
   margin-top: 4px;
